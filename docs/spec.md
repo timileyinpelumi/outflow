@@ -47,6 +47,15 @@ Then: **Buy within limit** via Jupiter (capped at max size), or **Paper trade** 
 - Math in one pure module (`curve.ts`) with unit tests against recorded fills.
 - Shareable result URLs (`/t/<mint>?size=5`), OG image of the verdict card for X.
 
+## Data plan (from research)
+
+- Exact reserves from the pool endpoint's base/quote_token_balance (keyless/Demo), not reserve_in_usd.
+- Queue: keyless uses token info's top-10 / 11-20 / 21-40 distribution; with the Analyst key, top_holders gives each wallet.
+- Per-pool fee fitted from the pool's recent trades.
+- CLMM/DLMM pools: Jupiter quote is the number, labelled.
+- Core flow must work on a Demo key (judges run it from the README); Analyst adds top traders, holders chart, liquidity events, and the long backtest dataset (frozen and committed before 31 Dec).
+- Facts and top-traders panels stay secondary to size and exit math (Builder Kit overlap).
+
 ## Out of scope
 
 Bonding-curve (pre-graduation) tokens unless time allows; CLMM pools (Orca/Raydium CLMM) shown with a "concentrated liquidity, estimate only" label; no custody, no keys.
