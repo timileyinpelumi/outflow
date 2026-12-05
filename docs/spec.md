@@ -14,8 +14,9 @@ A memecoin trader looking at a token that graduated hours ago. Charts show price
 
 Input: token mint or pool address, a size (SOL or USD), a loss limit (default 10%).
 
-1. **Round trip at your size.** Buy impact + sell impact + fees = what you lose if price does not move. "Buy 5 SOL, sell straight back: you get 4.31 SOL (-13.8%)."
-2. **Max size.** Largest buy whose round trip stays within your loss limit.
+1. **Entry and the chart gap.** At your size you pay X% above the price you saw, and the chart then values your tokens Y% above what selling them returns. "Buy 20 SOL: you pay 9.6% above spot; the chart will show $1,520, a sale returns $1,130."
+   (Selling straight back with nobody else trading costs only fees, at any size: a constant-product pool gives the impact back. The card says so. The risk is everyone else, which is item 3.)
+2. **Max size.** Largest buy whose entry impact and chart gap both stay within your loss limit.
 3. **The queue ahead of you.** Top holders' balances (excluding the pool and burn). If they sell first, what is your exit worth? "If the top 10 holders sell before you, your 5 SOL position returns 0.9 SOL."
 4. **Pool health.** Liquidity now vs 1h/24h ago (draining?), share of volume from repeat wallets (wash), locked or burned LP.
 5. **Token facts.** Mint and freeze authority, burned supply, age, graduated from.
