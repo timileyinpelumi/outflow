@@ -9,6 +9,8 @@ export interface Trade {
   quote: number; // quote out (sell) or in (buy)
   usd: number;
   tx: string;
+  at?: number; // ms since epoch
+  from?: string; // wallet that sent the transaction
 }
 
 export interface Scored {

@@ -3,6 +3,7 @@ import { cg, NotFound, type CgEnv } from './coingecko';
 import { parsePool, parseTrades, type PoolSnapshot } from './coingecko-parse';
 import { entry, maxSize, queue, sell, spot, type Pool } from './curve';
 import { fitPool } from './replay';
+import { health } from './health';
 import { accountsOwnedBy, largestAccounts, type RpcEnv } from './rpc';
 
 export type Env = CgEnv & RpcEnv;
@@ -53,8 +54,9 @@ export function withoutPoolVault(largest: { address: string; amount: number }[],
   return largest.filter((_, i) => i !== best);
 }
 
-export async function check(env: Env, input: CheckInput) {
-  const { token, poolAddress } = await resolve(env, input.address);
+/** Pool, trades and token info for an address, and the curve fitted from the pool's own trades. */
+async function load(env: Env, address: string) {
+  const { token, poolAddress } = await resolve(env, address);
   const t = token.data.attributes;
   const [poolJson, tradesJson, infoJson] = await Promise.all([
     cg(env, 'pool', `${NET}/pools/${poolAddress}?include_composition=true`),
@@ -73,6 +75,29 @@ export async function check(env: Env, input: CheckInput) {
     quote: snap.quote,
     fee: fit?.fee ?? 0.01,
   };
+  return { t, snap, trades, info, fit, curve };
+}
+
+/** What selling a paper position returns now. A paper buy never reached the pool, so its quote is added
+ * back and its tokens taken out first, as if the buy had happened; then the tokens are sold. */
+export async function exitNow(env: Env, address: string, tokens: number, spend = 0) {
+  const { t, snap, curve } = await load(env, address);
+  const withBuy: Pool = spend > 0 && tokens < curve.base
+    ? { base: curve.base - tokens, quote: curve.quote + spend * (1 - curve.fee), fee: curve.fee }
+    : curve;
+  return {
+    mint: snap.baseMint,
+    symbol: t.symbol,
+    tokens,
+    back: sell(withBuy, tokens).out,
+    quoteUsd: snap.quoteUsd,
+    quoteIsSol: snap.quoteMint === SOL,
+    at: new Date().toISOString(),
+  };
+}
+
+export async function check(env: Env, input: CheckInput) {
+  const { t, snap, trades, info, fit, curve } = await load(env, input.address);
 
   const e = entry(curve, input.spend);
   const max = maxSize(curve, input.limit);
@@ -138,6 +163,7 @@ export async function check(env: Env, input: CheckInput) {
     input,
     entry: e,
     maxSize: max,
+    capped: entry(curve, Math.min(input.spend, max)), // the buy the page offers: your size, cut to the limit
     queue: {
       exact,
       holdersCounted: exact ? top10.length : 10,
@@ -146,6 +172,7 @@ export async function check(env: Env, input: CheckInput) {
       scenarios,
       error: holdersError,
     },
+    health: health(snap, trades),
     facts: {
       mintAuthority: info.mint_authority,
       freezeAuthority: info.freeze_authority,

@@ -57,3 +57,14 @@ describe('constant product', () => {
     expect(behind.ahead).toBe(3e7);
   });
 });
+
+describe('paper position value', () => {
+  it('equals the immediate exit when the pool has not moved', async () => {
+    const { buy, sell } = await import('../src/curve');
+    const p = { base: 1_000_000, quote: 100, fee: 0.01 };
+    const b = buy(p, 5);
+    const real = sell(b.pool, b.out).out; // the buy really happened
+    const paper = sell({ base: p.base - b.out, quote: p.quote + 5 * (1 - p.fee), fee: p.fee }, b.out).out;
+    expect(paper / real - 1).toBeLessThan(0.002);
+  });
+});

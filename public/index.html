@@ -5,66 +5,59 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>exitq: what it costs to get back out</title>
 <meta name="description" content="Before you buy a fresh Solana token, see what it costs to get back out, and the biggest size you can still exit.">
+<meta name="theme-color" content="#f2f3f5">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css">
 </head>
-<body>
-<header class="top">
-  <a class="mark" href="/" aria-label="exitq home">exitq</a>
+<body class="idle">
+<header class="bar">
+  <a class="mark" href="/" aria-label="exitq home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h9M4 19h9M4 5v14M13 12h8M17 8l4 4-4 4"/></svg>exitq</a>
+  <nav class="nav">
+    <a href="/accuracy">Accuracy</a>
+    <button type="button" class="paper-open" id="paperOpen">Paper trades<span id="paperCount" class="count" hidden></span></button>
+  </nav>
 </header>
 
-<main>
-  <section class="ask">
-    <h1>See what it costs to get back out before you buy.</h1>
-    <p class="lede">Paste a Solana token. exitq prices your exit from the pool itself and from the holders who can sell before you.</p>
-
-    <form id="form" class="form" autocomplete="off">
-      <label class="field addr">
-        <span>Token or pool address</span>
-        <input id="address" name="address" required spellcheck="false" placeholder="e.g. 5pw5jABq…pump" inputmode="text">
-      </label>
-      <label class="field size">
-        <span>Your buy</span>
-        <span class="unit-wrap"><input id="size" name="size" type="number" min="0.001" step="any" value="5" required><b id="unit">SOL</b></span>
-      </label>
-      <label class="field limit">
-        <span>Loss limit</span>
-        <select id="limit" name="limit">
-          <option value="5">5%</option>
-          <option value="10" selected>10%</option>
-          <option value="20">20%</option>
-          <option value="30">30%</option>
-        </select>
-      </label>
-      <button class="go" type="submit" id="go">Check exit</button>
-    </form>
+<main class="wrap">
+  <section class="intro" id="intro">
+    <h1>What does it cost to get back out?</h1>
+    <p class="lede">Paste a Solana token and the size you want to buy. exitq reads the pool and the wallets ahead of you, and shows what selling would return.</p>
   </section>
 
-  <section class="desk" id="desk" aria-live="polite">
-    <div class="result" id="result">
-      <div class="feed"><div class="slot" aria-hidden="true"></div><div class="paper"><div class="slip slip-empty" id="empty">
-        <p class="empty-lead">Nothing checked yet.</p>
-        <p>Try a token that graduated from Pump.fun recently:</p>
-        <div class="tries">
-          <button type="button" class="try" data-t="5pw5jABqGauY2eM34yij1UxvX2r1HGtkqyWRuZF9pump">FEPE</button>
-          <button type="button" class="try" data-t="9NrYqxtu8iunrtYABoKnYvqX3zxKziVrkBquCmm8pump">SQI</button>
-        </div>
-      </div></div></div>
-    </div>
-  </section>
+  <form id="form" class="ask" autocomplete="off">
+    <label class="f f-addr"><span>Token or pool address</span>
+      <input id="address" name="address" required spellcheck="false" placeholder="Paste a mint or pool address"></label>
+    <label class="f f-size"><span>Your buy</span>
+      <span class="unit"><input id="size" name="size" type="number" min="0.001" step="any" value="5" required inputmode="decimal"><b id="unit">SOL</b></span></label>
+    <label class="f f-limit"><span>Loss limit</span>
+      <select id="limit" name="limit"><option value="5">5%</option><option value="10" selected>10%</option><option value="20">20%</option><option value="30">30%</option></select></label>
+    <button class="go" type="submit" id="go">Check exit</button>
+  </form>
+
+  <div class="tries" id="tries">
+    <span>Try a recent graduate</span>
+    <button type="button" class="try" data-t="5pw5jABqGauY2eM34yij1UxvX2r1HGtkqyWRuZF9pump">FEPE</button>
+    <button type="button" class="try" data-t="9NrYqxtu8iunrtYABoKnYvqX3zxKziVrkBquCmm8pump">SQI</button>
+  </div>
+
+  <section id="result" class="result" aria-live="polite"></section>
 </main>
 
-<footer class="foot">
-  <p>Pool data, trades and token info from <a href="https://www.coingecko.com/en/api">CoinGecko</a>. Holder balances from Solana RPC.</p>
+<footer class="foot wrap">
+  <p>Pool reserves, trades and token info from <a href="https://www.coingecko.com/en/api">CoinGecko</a>. Holder balances from Solana RPC. Swaps through <a href="https://jup.ag">Jupiter</a>.</p>
 </footer>
 
-<template id="tpl-loading">
-  <div class="slip slip-loading"><p>Reading the pool…</p><div class="ghost"></div><div class="ghost"></div><div class="ghost short"></div><div class="ghost"></div></div>
-</template>
+<dialog id="paper" class="drawer" aria-labelledby="paperTitle">
+  <div class="drawer-head">
+    <h2 id="paperTitle">Paper trades</h2>
+    <button type="button" class="x" id="paperClose" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <p class="drawer-note">Each position is valued at what selling it into the pool returns now.</p>
+  <div id="paperList"></div>
+</dialog>
 
-<template id="tpl-error">
-  <div class="slip slip-error"><p class="err-title"></p><p class="err-hint"></p></div>
-</template>
+<div class="toast" id="toast" role="status"></div>
 
 <script src="/app.js" type="module"></script>
 </body>

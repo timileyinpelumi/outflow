@@ -59,6 +59,8 @@ export function parseTrades(json: any, baseMint: string): Trade[] {
       quote: num(sell ? a.to_token_amount : a.from_token_amount),
       usd: num(a.volume_in_usd),
       tx: a.tx_hash,
+      at: Date.parse(a.block_timestamp),
+      from: a.tx_from_address,
     } satisfies Trade;
   });
 }

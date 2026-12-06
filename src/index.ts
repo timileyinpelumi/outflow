@@ -1,4 +1,4 @@
-import { check, jupiterSell, type Env } from './check';
+import { check, exitNow, jupiterSell, type Env } from './check';
 import { NotFound, RateLimited } from './coingecko';
 
 const ADDR = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -34,6 +34,20 @@ export default {
         if (e instanceof RateLimited) return json({ error: e.message }, 429);
         if (e instanceof NotFound) return json({ error: e.message }, 404);
         return json({ error: 'Something went wrong reading that token. Try again.' }, 502);
+      }
+    }
+    if (url.pathname === '/api/exit') {
+      const address = (url.searchParams.get('address') ?? '').trim();
+      const tokens = Number(url.searchParams.get('tokens'));
+      if (!ADDR.test(address)) return json({ error: 'Paste a Solana token or pool address.' }, 400);
+      if (!(tokens > 0)) return json({ error: 'Token amount must be positive.' }, 400);
+      try {
+        const spend = Number(url.searchParams.get('spend') ?? '0');
+        return json(await exitNow(env, address, tokens, spend > 0 ? spend : 0));
+      } catch (e) {
+        if (e instanceof RateLimited) return json({ error: e.message }, 429);
+        if (e instanceof NotFound) return json({ error: e.message }, 404);
+        return json({ error: 'Could not price that position. Try again.' }, 502);
       }
     }
     if (env.ASSETS) return env.ASSETS.fetch(req);
