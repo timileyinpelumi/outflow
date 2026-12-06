@@ -43,7 +43,10 @@ export async function cg(env: CgEnv, kind: keyof typeof TTL, path: string): Prom
   }
 
   await throttle(pro);
-  const res = await fetch(url, { headers: { [pro ? 'x-cg-pro-api-key' : 'x-cg-demo-api-key']: env.COINGECKO_API_KEY, accept: 'application/json' } });
+  const res = await fetch(url, {
+    headers: { [pro ? 'x-cg-pro-api-key' : 'x-cg-demo-api-key']: env.COINGECKO_API_KEY, accept: 'application/json' },
+    signal: AbortSignal.timeout(6000),
+  });
   if (res.status === 429) throw new RateLimited('CoinGecko is rate limiting, try again in a minute');
   if (res.status === 404) throw new NotFound('CoinGecko has no data for that address on Solana');
   if (!res.ok) throw new Error(`CoinGecko ${res.status}`);

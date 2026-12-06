@@ -582,8 +582,8 @@ async function sample() {
     <article class="sheet sample">
       <header class="who">
         ${d.token.image ? `<img src="${esc(d.token.image)}" alt="" width="40" height="40" referrerpolicy="no-referrer">` : '<img alt="">'}
-        <div><h2>${esc(d.token.name)}<span>${esc(d.token.symbol)}</span></h2><p>Trending now · ${amt(d.input.spend)} ${q} live preview · ${when}</p></div>
-        <button type="button" class="btn quiet run-live" data-t="${esc(d.token.mint)}">Inspect full check</button>
+        <div><h2>${esc(d.token.name)}<span>${esc(d.token.symbol)}</span></h2><p>${esc(dexName(d.pool.dex))} · ${usd(d.pool.reserveUsd)} liquidity</p></div>
+        <button type="button" class="btn quiet run-live" data-t="${esc(d.token.mint)}">Open →</button>
       </header>
       <div class="main">
         <div class="story">
@@ -687,7 +687,7 @@ async function run(rawAddress, size, limit, push = true) {
     history.pushState(null, '', u);
   }
   try {
-    const r = await fetch(`/api/check?${new URLSearchParams({ address, size, limit })}`);
+    const r = await fetch(`/api/check?${new URLSearchParams({ address, size, limit })}`, { signal: AbortSignal.timeout(12000) });
     const d = await r.json().catch(() => ({ error: 'The check did not load.' }));
     if (!r.ok || d.error) return failed(d.error || 'The check did not load.', hints[r.status] ?? 'Check again in a moment.');
     lastServerAddress = address;

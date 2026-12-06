@@ -153,7 +153,7 @@ export async function jupiterQuote(
   const url = `https://lite-api.jup.ag/swap/v1/quote?inputMint=${inMint}&outputMint=${outMint}&amount=${raw}&slippageBps=5000${direct}`;
   const hit = jupMemo.get(url);
   if (hit && Date.now() - hit.at < 10_000) return hit.value;
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(2500) });
   if (!res.ok) return null;
   const r: any = await res.json();
   const value = r.outAmount ? Number(r.outAmount) / 10 ** outDecimals : null;
@@ -273,35 +273,40 @@ export async function check(env: Env, input: CheckInput) {
   }
 
   // Holders ahead of you: largest token accounts minus the pool's vault and known burn sinks.
+  // Public mainnet RPC blocks or stalls getTokenLargestAccounts, so only query RPC when a dedicated URL is configured.
   let rawHolders: { address: string; amount: number }[] = [];
   let owners = new Map<string, string>();
   let holdersError: string | null = null;
   let burnedExcluded = 0;
 
-  try {
-    const [largest, vaults] = await Promise.all([
-      largestAccounts(env, snap.baseMint),
-      accountsOwnedBy(env, snap.address, snap.baseMint),
-    ]);
-    const withoutVault = withoutPoolVault(largest, vaults, snap.base);
+  if (env.SOLANA_RPC_URL) {
     try {
-      owners = await tokenAccountOwners(
-        env,
-        withoutVault.slice(0, 15).map((h) => h.address),
-      );
-    } catch {
-      /* owner lookup is best-effort; keep raw token accounts if unavailable */
-    }
-    rawHolders = withoutVault.filter((h) => {
-      const owner = owners.get(h.address);
-      if (isBurnOwner(owner) || isBurnOwner(h.address)) {
-        burnedExcluded += h.amount;
-        return false;
+      const [largest, vaults] = await Promise.all([
+        largestAccounts(env, snap.baseMint),
+        accountsOwnedBy(env, snap.address, snap.baseMint),
+      ]);
+      const withoutVault = withoutPoolVault(largest, vaults, snap.base);
+      try {
+        owners = await tokenAccountOwners(
+          env,
+          withoutVault.slice(0, 15).map((h) => h.address),
+        );
+      } catch {
+        /* owner lookup is best-effort; keep raw token accounts if unavailable */
       }
-      return true;
-    });
-  } catch (err) {
-    holdersError = (err as Error).message;
+      rawHolders = withoutVault.filter((h) => {
+        const owner = owners.get(h.address);
+        if (isBurnOwner(owner) || isBurnOwner(h.address)) {
+          burnedExcluded += h.amount;
+          return false;
+        }
+        return true;
+      });
+    } catch (err) {
+      holdersError = (err as Error).message;
+    }
+  } else {
+    holdersError = 'SOLANA_RPC_URL not configured';
   }
 
   const exact = rawHolders.length >= 10;
@@ -412,6 +417,8 @@ export async function check(env: Env, input: CheckInput) {
   };
 }
 
+const SKIP_NSFW = /p[=e3]nis|fuck|shit|porn|cum|dick|cock|nigg|rape/i;
+
 /** Active trending PumpSwap / Raydium CPMM pools on Solana for one-click discovery. */
 export async function trendingPools(env: Env) {
   const res = await cg(env, 'trending', `${NET}/trending_pools?page=1`);
@@ -426,9 +433,10 @@ export async function trendingPools(env: Env) {
     if (!mint || seen.has(mint)) continue;
     const reserveUsd = n(p.attributes?.reserve_in_usd);
     if (!(reserveUsd >= 5000)) continue;
-    seen.add(mint);
     const pairName = String(p.attributes?.name ?? '');
     const symbol = pairName.split('/')[0]?.trim() || mint.slice(0, 6);
+    if (SKIP_NSFW.test(symbol) || SKIP_NSFW.test(pairName)) continue;
+    seen.add(mint);
     out.push({
       mint,
       symbol,
@@ -442,16 +450,14 @@ export async function trendingPools(env: Env) {
   return out;
 }
 
-const SKIP_FEATURED = /p[=e3]nis|fuck|shit|porn|cum|dick|cock|nigg|rape/i;
-
-/** Pick a live trending pool (not pinned to any hardcoded token) for the homepage showcase. */
+/** Rotate through active trending pools (every 5 min) so the homepage never stays pinned to one coin. */
 export async function featuredCheck(env: Env) {
   const pools = await trendingPools(env);
-  const pick =
-    pools.find((p) => !SKIP_FEATURED.test(p.symbol) && !SKIP_FEATURED.test(p.name) && p.reserveUsd >= 15_000) ??
-    pools.find((p) => !SKIP_FEATURED.test(p.symbol)) ??
-    pools[0];
-  if (!pick) throw new NotFound('No active trending pools available right now');
+  if (!pools.length) throw new NotFound('No active trending pools available right now');
+  // Sort deepest first so the featured preview is always an active, liquid pool, then rotate every 5 min.
+  const ranked = [...pools].sort((a, b) => b.reserveUsd - a.reserveUsd);
+  const slot = Math.floor(Date.now() / 300_000) % ranked.length;
+  const pick = ranked[slot]!;
   return check(env, { address: pick.mint, spend: 5, limit: 0.1 });
 }
 

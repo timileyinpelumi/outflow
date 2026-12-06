@@ -31,6 +31,7 @@ async function rpc(env: RpcEnv, method: string, params: unknown[]) {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    signal: AbortSignal.timeout(3000),
   });
   const j: any = await res.json();
   if (j.error) throw new Error(`RPC ${method}: ${j.error.message}`);
