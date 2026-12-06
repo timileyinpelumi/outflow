@@ -25,3 +25,16 @@ export async function accountsOwnedBy(env: RpcEnv, owner: string, mint: string):
   const r = await rpc(env, 'getTokenAccountsByOwner', [owner, { mint }, { encoding: 'jsonParsed', commitment: 'confirmed' }]);
   return (r.value as any[]).map((a) => a.pubkey);
 }
+
+/** Resolve wallet owners for a batch of SPL token accounts in one RPC call. */
+export async function tokenAccountOwners(env: RpcEnv, tokenAccounts: string[]): Promise<Map<string, string>> {
+  const owners = new Map<string, string>();
+  if (!tokenAccounts.length) return owners;
+  const r = await rpc(env, 'getMultipleAccounts', [tokenAccounts, { encoding: 'jsonParsed', commitment: 'confirmed' }]);
+  const values = (r?.value ?? []) as any[];
+  tokenAccounts.forEach((addr, i) => {
+    const owner = values[i]?.data?.parsed?.info?.owner;
+    if (typeof owner === 'string' && owner) owners.set(addr, owner);
+  });
+  return owners;
+}

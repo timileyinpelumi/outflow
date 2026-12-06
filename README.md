@@ -2,13 +2,15 @@
 
 Before you buy a fresh Solana token, exitq shows what it costs to get back out, and the biggest size you can still exit.
 
-Paste a token that graduated from Pump.fun and the size you want to buy. exitq reads the token's PumpSwap pool and the wallets that can sell before you. It then shows:
+Paste a Solana token mint, a Pump.fun / DexScreener URL, or search by ticker, and set the size you want to buy. exitq reads the pool and the wallets that can sell before you. It then shows:
 
 - what selling straight back would return
 - what is left if the top 10 holders sell 10%, 25% or all of their tokens first
+- the exact 10 largest wallets ahead of you (excluding the pool vault and burn addresses, with the developer wallet tagged and each wallet's solo exit impact)
 - the biggest buy that keeps your loss within a limit you choose
+- instant 0ms size and loss-limit adjustments via quick presets and a live slider
 
-You can then buy through Jupiter, with the amount capped at that size, or follow the position as a paper trade.
+You can then buy through Jupiter with the amount capped at that size, save a 1200×630 PNG verdict card, or track the position as a paper trade comparing what charts show against what selling into the pool returns.
 
 ![A check for FEPE: 5 SOL in, 4.98 back selling now, 2.39 if the top 10 holders sell 10% first](docs/screens/check.png)
 
@@ -42,17 +44,19 @@ Every figure exitq shows starts from CoinGecko's onchain endpoints. A check make
 
 | Endpoint | Used for |
 |---|---|
-| `/onchain/networks/solana/tokens/{mint}?include=top_pools` | Find the token's PumpSwap pool from a pasted mint |
+| `/onchain/networks/solana/tokens/{mint}?include=top_pools` | Find the token's deepest constant-product (PumpSwap / Raydium) or active pool |
 | `/onchain/networks/solana/pools/{pool}?include_composition=true` | Exact token and SOL balances of the pool, the displayed price, volume, trade counts, locked liquidity |
 | `/onchain/networks/solana/pools/{pool}/trades` | The last 300 trades: replayed to fit the pool's fee and pricing depth, to score accuracy, and to show how the pool's SOL moved over the window and who was trading |
-| `/onchain/networks/solana/tokens/{mint}/info` | Mint and freeze authority, holder count, top-10 share (the queue fallback), developer holding, graduation time |
-| `/onchain/networks/solana/trending_pools` | The pool set for the accuracy run (`scripts/accuracy.ts`) |
+| `/onchain/networks/solana/tokens/{mint}/info` | Mint and freeze authority, holder count, top-10 share (the queue fallback), developer address & holding, graduation time |
+| `/onchain/networks/solana/trending_pools` | Live one-click trending tokens on the home screen and the pool set for the accuracy run (`scripts/accuracy.ts`) |
+| `/onchain/search/pools` | Instant search by ticker or token name |
+| `/onchain/networks/solana/tokens/{mint}/top_traders` | Optional realized PnL of top traders when running with a CoinGecko Pro/Analyst key (`COINGECKO_PLAN=pro`) |
 
 The pool balances from `include_composition` match the chain to within about 0.1%. The price CoinGecko displays can sit slightly above what the pool actually pays, so every check shows both.
 
 ## How Solana is used
 
-- **Holders ahead of you.** `getTokenLargestAccounts` returns the 20 largest token accounts. `getTokenAccountsByOwner` finds the pool's own vault so it can be left out.
+- **Holders ahead of you.** `getTokenLargestAccounts` returns the 20 largest token accounts, `getTokenAccountsByOwner` finds the pool's own vault so it can be left out, and `getMultipleAccounts` resolves wallet owners so burn sinks can be excluded and the developer wallet tagged.
 - **Buying.** The [Jupiter plugin](https://dev.jup.ag/tool-kits/plugin) handles wallet connection and the swap. It opens with the token fixed and the amount locked at your size, cut down to the biggest buy within your limit.
 - **A live second opinion.** Every check asks Jupiter's quote API what selling the same tokens returns now, and shows how far that is from exitq's figure.
 
@@ -87,21 +91,22 @@ Two pools missed by more than 2%, and the page shows them along with the rest. T
 
 ## Scope
 
-- **PumpSwap pools only.** That is where Pump.fun tokens trade after graduating. If a token's main pool is elsewhere, the check says so and shows no figures. Concentrated-liquidity pools (Orca, Raydium CLMM, Meteora DLMM) need a different model.
-- **Nothing is custodied.** Swaps go through Jupiter in your own wallet. Paper trades are stored in your browser.
+- **Constant-product pools (PumpSwap, Raydium AMM/CPMM):** full fitted exit curve, sell-queue simulation, capped max size, and live Jupiter cross-check.
+- **Concentrated-liquidity pools (Orca, Raydium CLMM, Meteora DLMM):** priced live via Jupiter buy and sell quotes and clearly labelled, alongside pool health, token facts, and the top-10 wallet inspector.
+- **Nothing is custodied.** Swaps go through Jupiter in your own wallet. Paper trades (open and closed journal) are stored in your browser.
 
 ## Layout
 
 ```
-src/index.ts        Worker: /api/check, /api/exit, link previews
-src/check.ts        One check: resolve pool, fit, entry, queue, health, facts
-src/curve.ts        Constant-product math
+src/index.ts        Worker: /api/check, /api/exit, /api/trending, /api/search, link previews
+src/check.ts        One check: resolve pool, fit/Jupiter fallback, queue, health, facts
+src/curve.ts        Constant-product math (mirrored in public/curve.js for 0ms sizing)
 src/replay.ts       Walk back through trades; fit fee and depth
 src/holdout.ts      Out-of-sample scoring
 src/health.ts       Pool SOL trend, selling share, busiest wallets
 src/coingecko*.ts   CoinGecko client (cache, throttle) and parsers
-src/rpc.ts          Solana RPC reads
-public/             The page, accuracy page, fonts
+src/rpc.ts          Solana RPC reads (largest accounts, pool vault, wallet owners)
+public/             The page, live curve math, PNG card renderer, accuracy page, fonts
 scripts/            Accuracy run; preview image source
 ```
 

@@ -5,18 +5,24 @@ export interface CgEnv {
   COINGECKO_PLAN?: 'demo' | 'pro';
 }
 
-const TTL: Record<string, number> = { pool: 15, trades: 30, token: 300, info: 600 };
-const PER_MINUTE = 20; // Demo allows 30; keep headroom.
+const TTL: Record<string, number> = { pool: 15, trades: 30, token: 300, info: 600, trending: 300, search: 60, traders: 120 };
+const DEMO_PER_MINUTE = 20; // Demo allows 30; keep headroom.
+const PRO_PER_MINUTE = 200; // Analyst allows 500; keep headroom.
 
 const memo = new Map<string, { at: number; body: unknown }>();
 let stamps: number[] = [];
 
 export class RateLimited extends Error {}
 
-async function throttle() {
+export function resetCgState() {
+  memo.clear();
+  stamps = [];
+}
+
+async function throttle(pro: boolean) {
   const now = Date.now();
   stamps = stamps.filter((t) => now - t < 60_000);
-  if (stamps.length >= PER_MINUTE) throw new RateLimited('busy, try again in a few seconds');
+  if (stamps.length >= (pro ? PRO_PER_MINUTE : DEMO_PER_MINUTE)) throw new RateLimited('busy, try again in a few seconds');
   stamps.push(now);
 }
 
@@ -36,7 +42,7 @@ export async function cg(env: CgEnv, kind: keyof typeof TTL, path: string): Prom
     return body;
   }
 
-  await throttle();
+  await throttle(pro);
   const res = await fetch(url, { headers: { [pro ? 'x-cg-pro-api-key' : 'x-cg-demo-api-key']: env.COINGECKO_API_KEY, accept: 'application/json' } });
   if (res.status === 429) throw new RateLimited('CoinGecko is rate limiting, try again in a minute');
   if (res.status === 404) throw new NotFound('CoinGecko has no data for that address on Solana');

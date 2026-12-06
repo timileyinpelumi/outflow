@@ -1,20 +1,44 @@
 // One check: everything the verdict card needs for a token, a size and a loss limit.
 import { cg, NotFound, type CgEnv } from './coingecko';
-
-/** The token trades only on pool types the model does not cover. */
-export class Unsupported extends Error {}
-
-const DEX_NAMES: Record<string, string> = { orca: 'Orca', raydium: 'Raydium', 'raydium-clmm': 'Raydium CLMM', 'raydium-cp': 'Raydium CPMM', 'raydium-launchlab': 'LaunchLab', meteora: 'Meteora', 'meteora-damm-v2': 'Meteora DAMM v2', 'pump-fun': 'the Pump.fun bonding curve' };
 import { parsePool, parseTrades, type PoolSnapshot } from './coingecko-parse';
-import { entry, maxSize, queue, sell, spot, type Pool } from './curve';
-import { fitPool } from './replay';
+import { entry, maxSize, queue, sell, spot, type Entry, type Pool } from './curve';
 import { health } from './health';
-import { accountsOwnedBy, largestAccounts, type RpcEnv } from './rpc';
+import { fitPool } from './replay';
+import { accountsOwnedBy, largestAccounts, tokenAccountOwners, type RpcEnv } from './rpc';
+
+/** The token trades only on pool types we cannot price. */
+export class Unsupported extends Error {}
 
 export type Env = CgEnv & RpcEnv;
 
 const SOL = 'So11111111111111111111111111111111111111112';
 const NET = '/networks/solana';
+
+const CPMM_DEXES = new Set(['pumpswap', 'raydium', 'raydium-cp']);
+const DEX_NAMES: Record<string, string> = {
+  pumpswap: 'PumpSwap',
+  orca: 'Orca',
+  raydium: 'Raydium',
+  'raydium-clmm': 'Raydium CLMM',
+  'raydium-cp': 'Raydium CPMM',
+  'raydium-launchlab': 'LaunchLab',
+  meteora: 'Meteora',
+  'meteora-dlmm': 'Meteora DLMM',
+  'meteora-damm-v2': 'Meteora DAMM v2',
+  'pump-fun': 'the Pump.fun bonding curve',
+};
+
+const BURN_OWNERS = new Set([
+  '1nc1nerator11111111111111111111111111111111',
+  '11111111111111111111111111111111',
+]);
+
+export function isBurnOwner(owner: string | null | undefined): boolean {
+  if (!owner) return false;
+  if (BURN_OWNERS.has(owner)) return true;
+  const low = owner.toLowerCase();
+  return low.startsWith('1nc1nerator') || low.startsWith('deaddead');
+}
 
 export interface CheckInput {
   address: string;
@@ -22,15 +46,40 @@ export interface CheckInput {
   limit: number; // fraction
 }
 
+export interface HolderEntry {
+  address: string;
+  owner: string | null;
+  amount: number;
+  pctOfPool: number;
+  pctOfSupply: number;
+  isDev: boolean;
+  soloBack: number | null;
+  soloLoss: number | null;
+}
+
+export interface TopTrader {
+  wallet: string;
+  boughtUsd: number;
+  soldUsd: number;
+  realizedPnlUsd: number;
+  unrealizedPnlUsd: number;
+}
+
 const n = (v: unknown) => (v == null ? NaN : Number(v));
+const tail = (id: string) => id.slice(id.indexOf('_') + 1);
 
 async function resolve(env: Env, address: string): Promise<{ token: any; poolAddress: string }> {
   try {
     const token = await cg(env, 'token', `${NET}/tokens/${address}?include=top_pools`);
     const pools = ((token.included ?? []) as any[]).filter((p) => p.type === 'pool');
     if (!pools.length) throw new NotFound('No pools for that token on Solana');
-    // A PumpSwap pool first (the pool type the model is built and tested on), then SOL-quoted, then deepest.
-    const score = (p: any) => (p.relationships?.dex?.data?.id === 'pumpswap' ? 2 : 0) + (p.relationships?.quote_token?.data?.id?.endsWith(SOL) ? 1 : 0);
+    // Prefer PumpSwap, then other constant-product pools, then SOL-quoted, then deepest.
+    const score = (p: any) => {
+      const dex = tail(p.relationships?.dex?.data?.id ?? '');
+      const dexScore = dex === 'pumpswap' ? 4 : CPMM_DEXES.has(dex) ? 2 : 0;
+      const solScore = p.relationships?.quote_token?.data?.id?.endsWith(SOL) ? 1 : 0;
+      return dexScore + solScore;
+    };
     pools.sort((a, b) => score(b) - score(a) || n(b.attributes.reserve_in_usd) - n(a.attributes.reserve_in_usd));
     return { token, poolAddress: pools[0].attributes.address };
   } catch (e) {
@@ -56,7 +105,7 @@ export function withoutPoolVault(largest: { address: string; amount: number }[],
   return largest.filter((_, i) => i !== best);
 }
 
-/** Pool, trades and token info for an address, and the curve fitted from the pool's own trades. */
+/** Pool, trades and token info for an address, and the curve fitted from the pool's own trades when CPMM. */
 async function load(env: Env, address: string) {
   const { token, poolAddress } = await resolve(env, address);
   const t = token.data.attributes;
@@ -66,93 +115,243 @@ async function load(env: Env, address: string) {
     cg(env, 'info', `${NET}/tokens/${t.address}/info`),
   ]);
   const snap: PoolSnapshot = parsePool(poolJson);
-  if (snap.dex !== 'pumpswap') {
-    throw new Unsupported(`exitq covers PumpSwap pools, where Pump.fun tokens trade after they graduate. ${t.symbol}'s main pool is on ${DEX_NAMES[snap.dex] ?? snap.dex}.`);
-  }
+  const isCpmm = CPMM_DEXES.has(snap.dex);
   const trades = parseTrades(tradesJson, snap.baseMint);
   const info = infoJson.data.attributes;
 
-  // The pool the curve really trades with, fitted from its own recent trades.
-  const enough = trades.filter((x) => x.usd >= 20).length >= 20;
-  const fit = enough ? fitPool(snap, trades) : null;
-  const curve: Pool = {
-    base: snap.base * (fit?.baseScale ?? 1),
-    quote: snap.quote,
-    fee: fit?.fee ?? 0.01,
-  };
-  return { t, snap, trades, info, fit, curve };
+  let fit: ReturnType<typeof fitPool> | null = null;
+  let curve: Pool | null = null;
+  if (isCpmm) {
+    const enough = trades.filter((x) => x.usd >= 20).length >= 20;
+    fit = enough ? fitPool(snap, trades) : null;
+    curve = {
+      base: snap.base * (fit?.baseScale ?? 1),
+      quote: snap.quote,
+      fee: fit?.fee ?? 0.01,
+    };
+  }
+  return { t, snap, trades, info, fit, curve, isCpmm };
 }
 
-/** What selling a paper position returns now. A paper buy never reached the pool, so its quote is added
- * back and its tokens taken out first, as if the buy had happened; then the tokens are sold. */
+/** Generic Jupiter quote (in whole token units). */
+export async function jupiterQuote(
+  inMint: string,
+  outMint: string,
+  amountWhole: number,
+  inDecimals: number,
+  outDecimals: number,
+  onlyDirectRoutes = false,
+): Promise<number | null> {
+  const raw = BigInt(Math.floor(amountWhole * 10 ** inDecimals));
+  if (raw <= 0n) return null;
+  const direct = onlyDirectRoutes ? '&onlyDirectRoutes=true' : '';
+  const url = `https://lite-api.jup.ag/swap/v1/quote?inputMint=${inMint}&outputMint=${outMint}&amount=${raw}&slippageBps=5000${direct}`;
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  const r: any = await res.json();
+  if (!r.outAmount) return null;
+  return Number(r.outAmount) / 10 ** outDecimals;
+}
+
+/** Jupiter's quote for selling `tokens` straight back, to compare with the curve. */
+export async function jupiterSell(mint: string, outMint: string, tokens: number, decimals: number, outDecimals: number) {
+  return jupiterQuote(mint, outMint, tokens, decimals, outDecimals, true);
+}
+
+/** What selling a paper position returns now, alongside what the chart values it at. */
 export async function exitNow(env: Env, address: string, tokens: number, spend = 0) {
   const { t, snap, curve } = await load(env, address);
-  const withBuy: Pool = spend > 0 && tokens < curve.base
-    ? { base: curve.base - tokens, quote: curve.quote + spend * (1 - curve.fee), fee: curve.fee }
-    : curve;
+  const quoteIsSol = snap.quoteMint === SOL;
+  const quoteDecimals = quoteIsSol ? 9 : 6;
+  let back: number;
+  let chartValue: number;
+
+  if (curve) {
+    const withBuy: Pool =
+      spend > 0 && tokens < curve.base
+        ? { base: curve.base - tokens, quote: curve.quote + spend * (1 - curve.fee), fee: curve.fee }
+        : curve;
+    back = sell(withBuy, tokens).out;
+    chartValue = tokens * spot(withBuy);
+  } else {
+    const quoted = await jupiterQuote(snap.baseMint, snap.quoteMint, tokens, t.decimals, quoteDecimals, false);
+    if (quoted == null) {
+      throw new Unsupported(`Could not quote an exit for ${t.symbol} right now.`);
+    }
+    back = quoted;
+    chartValue = tokens * snap.priceQuote;
+  }
+
   return {
     mint: snap.baseMint,
     symbol: t.symbol,
     tokens,
-    back: sell(withBuy, tokens).out,
+    back,
+    chartValue,
     quoteUsd: snap.quoteUsd,
-    quoteIsSol: snap.quoteMint === SOL,
+    quoteIsSol,
     at: new Date().toISOString(),
   };
 }
 
-export async function check(env: Env, input: CheckInput) {
-  const { t, snap, trades, info, fit, curve } = await load(env, input.address);
-
-  const e = entry(curve, input.spend);
-  const max = maxSize(curve, input.limit);
-
-  // Holders ahead of you: the largest accounts minus the pool's own vault.
-  let holders: { address: string; amount: number }[] = [];
-  let holdersError: string | null = null;
+/** Top traders realised PnL (Analyst/Pro key only; omitted cleanly on Demo). */
+async function loadTopTraders(env: Env, mint: string): Promise<TopTrader[] | null> {
+  if (env.COINGECKO_PLAN !== 'pro') return null;
   try {
-    const [largest, vaults] = await Promise.all([largestAccounts(env, snap.baseMint), accountsOwnedBy(env, snap.address, snap.baseMint)]);
-    holders = withoutPoolVault(largest, vaults, snap.base);
+    const res = await cg(env, 'traders', `${NET}/tokens/${mint}/top_traders?traders=5`);
+    const rows = (res?.data?.attributes?.traders ?? res?.data ?? []) as any[];
+    if (!Array.isArray(rows) || !rows.length) return null;
+    return rows.slice(0, 5).map((r) => {
+      const a = r.attributes ?? r;
+      return {
+        wallet: String(a.address ?? a.wallet_address ?? ''),
+        boughtUsd: n(a.total_buy_usd ?? a.bought_usd ?? 0),
+        soldUsd: n(a.total_sell_usd ?? a.sold_usd ?? 0),
+        realizedPnlUsd: n(a.realized_pnl_usd ?? 0),
+        unrealizedPnlUsd: n(a.unrealized_pnl_usd ?? 0),
+      };
+    }).filter((r) => r.wallet);
+  } catch {
+    return null;
+  }
+}
+
+export async function check(env: Env, input: CheckInput) {
+  const { t, snap, trades, info, fit, curve, isCpmm } = await load(env, input.address);
+  const quoteIsSol = snap.quoteMint === SOL;
+  const quoteDecimals = quoteIsSol ? 9 : 6;
+  const supply = n(t.normalized_total_supply);
+  const devAddr: string | null = info.developer_address ?? null;
+
+  let mode: 'curve' | 'jupiter' = isCpmm && curve ? 'curve' : 'jupiter';
+  let e: Entry;
+  let max: number | null;
+  let cappedEntry: Entry;
+  let crossCheck: { tokens: number; predicted: number } | null = null;
+
+  if (mode === 'curve' && curve) {
+    e = entry(curve, input.spend);
+    max = maxSize(curve, input.limit);
+    cappedEntry = entry(curve, Math.min(input.spend, max));
+    crossCheck = { tokens: e.tokens, predicted: sell(curve, e.tokens).out };
+  } else {
+    // Concentrated liquidity or non-CPMM pool: price live via Jupiter quotes.
+    const buyTokens = await jupiterQuote(snap.quoteMint, snap.baseMint, input.spend, quoteDecimals, t.decimals, false);
+    if (!buyTokens || !(buyTokens > 0)) {
+      throw new Unsupported(
+        `exitq could not get a live Jupiter route for ${t.symbol} on ${DEX_NAMES[snap.dex] ?? snap.dex}.`,
+      );
+    }
+    const sellBack = await jupiterQuote(snap.baseMint, snap.quoteMint, buyTokens, t.decimals, quoteDecimals, false);
+    if (!sellBack || !(sellBack > 0)) {
+      throw new Unsupported(
+        `${t.symbol} on ${DEX_NAMES[snap.dex] ?? snap.dex} could not be quoted for a sell exit.`,
+      );
+    }
+    const chartValue = buyTokens * snap.priceQuote;
+    const entryImpact = snap.priceQuote > 0 ? Math.max(0, input.spend / buyTokens / snap.priceQuote - 1) : 0;
+    const chartGap = chartValue > 0 ? Math.max(0, 1 - sellBack / chartValue) : 0;
+    e = {
+      spend: input.spend,
+      tokens: buyTokens,
+      entryImpact,
+      chartValue,
+      exitValue: sellBack,
+      chartGap,
+      roundTripLoss: Math.max(0, 1 - sellBack / input.spend),
+    };
+    max = null;
+    cappedEntry = e;
+  }
+
+  // Holders ahead of you: largest token accounts minus the pool's vault and known burn sinks.
+  let rawHolders: { address: string; amount: number }[] = [];
+  let owners = new Map<string, string>();
+  let holdersError: string | null = null;
+  let burnedExcluded = 0;
+
+  try {
+    const [largest, vaults] = await Promise.all([
+      largestAccounts(env, snap.baseMint),
+      accountsOwnedBy(env, snap.address, snap.baseMint),
+    ]);
+    const withoutVault = withoutPoolVault(largest, vaults, snap.base);
+    try {
+      owners = await tokenAccountOwners(
+        env,
+        withoutVault.slice(0, 15).map((h) => h.address),
+      );
+    } catch {
+      /* owner lookup is best-effort; keep raw token accounts if unavailable */
+    }
+    rawHolders = withoutVault.filter((h) => {
+      const owner = owners.get(h.address);
+      if (isBurnOwner(owner) || isBurnOwner(h.address)) {
+        burnedExcluded += h.amount;
+        return false;
+      }
+      return true;
+    });
   } catch (err) {
     holdersError = (err as Error).message;
   }
-  // Without RPC, estimate from CoinGecko's top-10 share of supply, minus the pool's own tokens
-  // (the pool vault is normally one of the ten).
-  const exact = holders.length >= 10;
-  const top10 = holders.slice(0, 10);
-  const supply = n(t.normalized_total_supply);
+
+  const exact = rawHolders.length >= 10;
+  const top10 = rawHolders.slice(0, 10);
   const top10Pct = n(info.holders?.distribution_percentage?.top_10);
+  const poolBaseRef = curve ? curve.base : snap.base;
   const top10Amount = exact
     ? top10.reduce((s, h) => s + h.amount, 0)
     : Math.max(0, (top10Pct / 100) * supply - snap.base);
-  const aheadOf = (share: number) => (exact ? top10.map((h) => h.amount * share) : [top10Amount * share]);
-  const scenarios = [0.1, 0.25, 1].map((share) => {
-    const q = queue(curve, input.spend, aheadOf(share));
-    return { share, ahead: q.ahead, back: q.back, loss: q.loss };
+
+  const holderEntries: HolderEntry[] = top10.map((h) => {
+    const owner = owners.get(h.address) ?? null;
+    const isDev = Boolean(devAddr && (owner === devAddr || h.address === devAddr));
+    const solo = curve ? queue(curve, input.spend, [h.amount]) : null;
+    return {
+      address: h.address,
+      owner,
+      amount: h.amount,
+      pctOfPool: poolBaseRef > 0 ? h.amount / poolBaseRef : 0,
+      pctOfSupply: supply > 0 ? h.amount / supply : 0,
+      isDev,
+      soloBack: solo ? solo.back : null,
+      soloLoss: solo ? solo.loss : null,
+    };
   });
 
-  const quoteUsd = snap.quoteUsd;
-  const poolPrice = spot(curve);
+  const aheadOf = (share: number) => (exact ? top10.map((h) => h.amount * share) : [top10Amount * share]);
+  const scenarios = curve
+    ? [0.1, 0.25, 1].map((share) => {
+        const q = queue(curve, input.spend, aheadOf(share));
+        return { share, ahead: q.ahead, back: q.back, loss: q.loss };
+      })
+    : [];
+
+  const topTraders = await loadTopTraders(env, snap.baseMint);
+  const poolPrice = curve ? spot(curve) : snap.priceQuote;
+
   return {
+    mode,
     token: {
       mint: snap.baseMint,
       name: t.name,
       symbol: t.symbol,
       decimals: t.decimals,
       image: t.image_url ?? null,
-      supply: n(t.normalized_total_supply),
+      supply,
     },
     pool: {
       address: snap.address,
       name: snap.name,
       dex: snap.dex,
       quoteMint: snap.quoteMint,
-      quoteIsSol: snap.quoteMint === SOL,
-      quoteUsd,
+      quoteIsSol,
+      quoteUsd: snap.quoteUsd,
       createdAt: snap.createdAt,
       reserveUsd: snap.reserveUsd,
       baseVault: snap.base,
-      baseInCurve: curve.base,
+      baseInCurve: curve ? curve.base : snap.base,
       quoteReserve: snap.quote,
       lockedPct: snap.lockedPct,
       tx1h: snap.tx1h,
@@ -160,20 +359,23 @@ export async function check(env: Env, input: CheckInput) {
       vol1hUsd: snap.vol1hUsd,
       vol24Usd: snap.vol24Usd,
     },
+    curve: curve ? { base: curve.base, quote: curve.quote, fee: curve.fee } : null,
     price: {
-      shown: snap.priceQuote, // what CoinGecko and most screens display
-      pool: poolPrice, // what the pool pays for a tiny sell, before fee
-      gap: snap.priceQuote / poolPrice - 1,
+      shown: snap.priceQuote,
+      pool: poolPrice,
+      gap: poolPrice > 0 ? snap.priceQuote / poolPrice - 1 : 0,
     },
     input,
     entry: e,
     maxSize: max,
-    capped: entry(curve, Math.min(input.spend, max)), // the buy the page offers: your size, cut to the limit
+    capped: cappedEntry,
     queue: {
       exact,
       holdersCounted: exact ? top10.length : 10,
       top10Amount,
-      top10VsPool: top10Amount / curve.base,
+      top10VsPool: poolBaseRef > 0 ? top10Amount / poolBaseRef : 0,
+      burnedExcluded,
+      holders: holderEntries,
       scenarios,
       error: holdersError,
     },
@@ -183,27 +385,81 @@ export async function check(env: Env, input: CheckInput) {
       freezeAuthority: info.freeze_authority,
       honeypot: info.is_honeypot,
       holderCount: info.holders?.count ?? null,
-      top10Pct: n(info.holders?.distribution_percentage?.top_10),
+      top10Pct,
       developerPct: n(info.developer_holding_percentage),
+      developerAddress: devAddr,
       gtScore: n(info.gt_score),
       graduatedAt: info.launchpad_details?.completed_at ?? null,
     },
-    // Selling the same number of tokens into the pool as it is now: Jupiter can quote exactly this.
-    crossCheck: { tokens: e.tokens, predicted: sell(curve, e.tokens).out },
-    model: fit
-      ? { fitted: true, trades: fit.trades, medianError: fit.medianError, within2: fit.within2, baseScale: fit.baseScale }
-      : { fitted: false, trades: trades.length },
+    topTraders,
+    crossCheck,
+    model:
+      mode === 'jupiter'
+        ? { fitted: false, trades: trades.length, via: 'jupiter' as const }
+        : fit
+          ? { fitted: true, trades: fit.trades, medianError: fit.medianError, within2: fit.within2, baseScale: fit.baseScale }
+          : { fitted: false, trades: trades.length },
     sources: { coingecko: true, rpc: !holdersError },
     at: new Date().toISOString(),
   };
 }
 
-/** Jupiter's quote for selling `tokens` straight back, to compare with the curve. */
-export async function jupiterSell(mint: string, outMint: string, tokens: number, decimals: number, outDecimals: number) {
-  const amount = BigInt(Math.floor(tokens * 10 ** decimals));
-  const url = `https://lite-api.jup.ag/swap/v1/quote?inputMint=${mint}&outputMint=${outMint}&amount=${amount}&slippageBps=5000&onlyDirectRoutes=true`;
-  const r: any = await (await fetch(url)).json();
-  if (!r.outAmount) return null;
-  return Number(r.outAmount) / 10 ** outDecimals;
+/** Active trending PumpSwap / Raydium CPMM pools on Solana for one-click discovery. */
+export async function trendingPools(env: Env) {
+  const res = await cg(env, 'trending', `${NET}/trending_pools?page=1`);
+  const seen = new Set<string>();
+  const out: { mint: string; symbol: string; name: string; dex: string; reserveUsd: number; poolAddress: string }[] = [];
+  for (const p of (res?.data ?? []) as any[]) {
+    const dex = tail(p.relationships?.dex?.data?.id ?? '');
+    if (!CPMM_DEXES.has(dex)) continue;
+    const quoteId = p.relationships?.quote_token?.data?.id ?? '';
+    if (!quoteId.endsWith(SOL)) continue;
+    const mint = tail(p.relationships?.base_token?.data?.id ?? '');
+    if (!mint || seen.has(mint)) continue;
+    const reserveUsd = n(p.attributes?.reserve_in_usd);
+    if (!(reserveUsd >= 5000)) continue;
+    seen.add(mint);
+    const pairName = String(p.attributes?.name ?? '');
+    const symbol = pairName.split('/')[0]?.trim() || mint.slice(0, 6);
+    out.push({
+      mint,
+      symbol,
+      name: pairName,
+      dex,
+      reserveUsd,
+      poolAddress: p.attributes?.address ?? '',
+    });
+    if (out.length >= 6) break;
+  }
+  return out;
 }
 
+/** Search Solana tokens/pools by ticker or name via CoinGecko. */
+export async function searchTokens(env: Env, query: string) {
+  const q = query.trim();
+  if (q.length < 2) return [];
+  const res = await cg(env, 'search', `/search/pools?query=${encodeURIComponent(q)}&network=solana`);
+  const bestByMint = new Map<
+    string,
+    { mint: string; symbol: string; name: string; dex: string; reserveUsd: number; priceUsd: number; score: number }
+  >();
+  for (const p of (res?.data ?? []) as any[]) {
+    const mint = tail(p.relationships?.base_token?.data?.id ?? '');
+    if (!mint || mint === SOL) continue;
+    const dex = tail(p.relationships?.dex?.data?.id ?? '');
+    const reserveUsd = n(p.attributes?.reserve_in_usd) || 0;
+    const priceUsd = n(p.attributes?.base_token_price_usd) || 0;
+    const isSol = (p.relationships?.quote_token?.data?.id ?? '').endsWith(SOL);
+    const score = (dex === 'pumpswap' ? 4 : CPMM_DEXES.has(dex) ? 2 : 0) + (isSol ? 1 : 0);
+    const pairName = String(p.attributes?.name ?? '');
+    const symbol = pairName.split('/')[0]?.trim() || mint.slice(0, 6);
+    const prev = bestByMint.get(mint);
+    if (!prev || score > prev.score || (score === prev.score && reserveUsd > prev.reserveUsd)) {
+      bestByMint.set(mint, { mint, symbol, name: pairName, dex, reserveUsd, priceUsd, score });
+    }
+  }
+  return [...bestByMint.values()]
+    .sort((a, b) => b.score - a.score || b.reserveUsd - a.reserveUsd)
+    .slice(0, 6)
+    .map(({ score: _s, ...item }) => item);
+}

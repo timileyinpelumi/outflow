@@ -1,12 +1,16 @@
-import { check, exitNow, jupiterSell, Unsupported, type Env } from './check';
+import { check, exitNow, jupiterSell, searchTokens, trendingPools, Unsupported, type Env } from './check';
 import { NotFound, RateLimited } from './coingecko';
 
 const ADDR = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
-const json = (body: unknown, status = 200) =>
+const json = (body: unknown, status = 200, cacheControl = 'no-store') =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' },
+    headers: {
+      'content-type': 'application/json',
+      'cache-control': cacheControl,
+      'access-control-allow-origin': '*',
+    },
   });
 
 // Link-preview crawlers get the check's own numbers in the title and description.
@@ -24,7 +28,10 @@ async function withPreview(req: Request, url: URL, env: Env & { ASSETS?: Fetcher
     const d = await check(env, { address, spend, limit });
     const q = d.pool.quoteIsSol ? 'SOL' : (d.pool.name.split('/')[1] ?? 'USDC').trim();
     const title = `${d.token.symbol}: ${fmt(spend)} ${q} in, ${fmt(d.entry.exitValue)} back | exitq`;
-    const desc = `Selling right away returns ${fmt(d.entry.exitValue)} ${q}. If the top 10 holders sell 10% first, ${fmt(d.queue.scenarios[0]!.back)} ${q}. Biggest buy within a ${Math.round(limit * 100)}% loss limit: ${fmt(d.maxSize)} ${q}.`;
+    const desc =
+      d.mode === 'curve' && d.queue.scenarios[0] && d.maxSize != null
+        ? `Selling right away returns ${fmt(d.entry.exitValue)} ${q}. If the top 10 holders sell 10% first, ${fmt(d.queue.scenarios[0].back)} ${q}. Biggest buy within a ${Math.round(limit * 100)}% loss limit: ${fmt(d.maxSize)} ${q}.`
+        : `Live Jupiter quote on ${d.pool.dex}: ${fmt(spend)} ${q} in returns ${fmt(d.entry.exitValue)} ${q} selling right away.`;
     const image = new URL('/og.png', url).toString();
     const set = (v: string) => ({ element: (el: Element) => { el.setAttribute('content', v); } });
     return new HTMLRewriter()
@@ -53,11 +60,21 @@ export default {
         const result = await check(env, { address, spend, limit });
         // Independent live check: Jupiter's quote for the same sale into the pool as it is now.
         let jupiter: { back: number | null; diff: number | null } = { back: null, diff: null };
-        try {
-          const back = await jupiterSell(result.token.mint, result.pool.quoteMint, result.crossCheck.tokens, result.token.decimals, result.pool.quoteIsSol ? 9 : 6);
-          if (back) jupiter = { back, diff: result.crossCheck.predicted / back - 1 };
-        } catch {
-          /* cross-check only */
+        if (result.mode === 'curve' && result.crossCheck) {
+          try {
+            const back = await jupiterSell(
+              result.token.mint,
+              result.pool.quoteMint,
+              result.crossCheck.tokens,
+              result.token.decimals,
+              result.pool.quoteIsSol ? 9 : 6,
+            );
+            if (back) jupiter = { back, diff: result.crossCheck.predicted / back - 1 };
+          } catch {
+            /* cross-check only */
+          }
+        } else if (result.mode === 'jupiter') {
+          jupiter = { back: result.entry.exitValue, diff: 0 };
         }
         return json({ ...result, jupiter });
       } catch (e) {
@@ -82,6 +99,26 @@ export default {
         return json({ error: 'Could not price that position. Try again.' }, 502);
       }
     }
+    if (url.pathname === '/api/trending') {
+      try {
+        const pools = await trendingPools(env);
+        return json({ pools }, 200, 'public, max-age=120');
+      } catch (e) {
+        if (e instanceof RateLimited) return json({ error: e.message }, 429);
+        return json({ pools: [] }, 200, 'no-store');
+      }
+    }
+    if (url.pathname === '/api/search') {
+      const q = (url.searchParams.get('q') ?? '').trim();
+      if (q.length < 2 || q.length > 64) return json({ results: [] }, 200);
+      try {
+        const results = await searchTokens(env, q);
+        return json({ results }, 200, 'public, max-age=60');
+      } catch (e) {
+        if (e instanceof RateLimited) return json({ error: e.message }, 429);
+        return json({ results: [] }, 200, 'no-store');
+      }
+    }
     if (url.pathname === '/' && url.searchParams.get('t') && env.ASSETS && PREVIEW_BOT.test(req.headers.get('user-agent') ?? '')) {
       return withPreview(req, url, env);
     }
@@ -89,4 +126,3 @@ export default {
     return new Response('Not found', { status: 404 });
   },
 } satisfies ExportedHandler<Env & { ASSETS?: Fetcher }>;
-

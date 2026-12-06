@@ -68,3 +68,13 @@ describe('paper position value', () => {
     expect(paper / real - 1).toBeLessThan(0.002);
   });
 });
+
+describe('client curve.js parity', () => {
+  it('matches src/curve.ts exactly for entry, maxSize and queue', async () => {
+    // @ts-expect-error plain browser ES module
+    const client = await import('../public/curve.js');
+    expect(client.entry(fepe, 12).exitValue).toBeCloseTo(entry(fepe, 12).exitValue, 12);
+    expect(client.maxSize(fepe, 0.1)).toBeCloseTo(maxSize(fepe, 0.1), 12);
+    expect(client.queue(fepe, 5, [2e7, 1e7]).back).toBeCloseTo(queue(fepe, 5, [2e7, 1e7]).back, 12);
+  });
+});

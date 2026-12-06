@@ -30,18 +30,21 @@
     <p class="lede">Paste a Solana token and the size you want to buy. exitq reads the pool and the wallets ahead of you, and shows what selling would return.</p>
   </section>
 
-  <form id="form" class="ask" autocomplete="off">
-    <label class="f f-addr"><span>Token or pool address</span>
-      <input id="address" name="address" required spellcheck="false" placeholder="Paste a mint or pool address"></label>
-    <label class="f f-size"><span>Your buy</span>
-      <span class="unit"><input id="size" name="size" type="number" min="0.001" step="any" value="5" required inputmode="decimal"><b id="unit">SOL</b></span></label>
-    <label class="f f-limit"><span>Loss limit</span>
-      <select id="limit" name="limit"><option value="5">5%</option><option value="10" selected>10%</option><option value="20">20%</option><option value="30">30%</option></select></label>
-    <button class="go" type="submit" id="go">Check exit</button>
-  </form>
+  <div class="ask-wrap">
+    <form id="form" class="ask" autocomplete="off">
+      <label class="f f-addr"><span>Token, URL, or ticker</span>
+        <input id="address" name="address" required spellcheck="false" placeholder="Paste a mint, DexScreener / Pump.fun URL, or search ticker" aria-autocomplete="list" aria-controls="searchList"></label>
+      <label class="f f-size"><span>Your buy</span>
+        <span class="unit"><input id="size" name="size" type="number" min="0.001" step="any" value="5" required inputmode="decimal"><b id="unit">SOL</b></span></label>
+      <label class="f f-limit"><span>Loss limit</span>
+        <select id="limit" name="limit"><option value="5">5%</option><option value="10" selected>10%</option><option value="20">20%</option><option value="30">30%</option></select></label>
+      <button class="go" type="submit" id="go">Check exit</button>
+    </form>
+    <div id="searchList" class="suggest" role="listbox" hidden></div>
+  </div>
 
   <div class="tries" id="tries">
-    <span>Try a recent graduate</span>
+    <span id="triesLabel">Try a recent graduate</span>
     <button type="button" class="try" data-t="5pw5jABqGauY2eM34yij1UxvX2r1HGtkqyWRuZF9pump">FEPE</button>
     <button type="button" class="try" data-t="9NrYqxtu8iunrtYABoKnYvqX3zxKziVrkBquCmm8pump">SQI</button>
   </div>
@@ -56,9 +59,17 @@
 <dialog id="paper" class="drawer" aria-labelledby="paperTitle">
   <div class="drawer-head">
     <h2 id="paperTitle">Paper trades</h2>
-    <button type="button" class="x" id="paperClose" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="drawer-actions">
+      <button type="button" class="x" id="paperRefresh" aria-label="Refresh prices" title="Refresh prices"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 4v5h-5"/></svg></button>
+      <button type="button" class="x" id="paperClose" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
   </div>
-  <p class="drawer-note">Each position is valued at what selling it into the pool returns now.</p>
+  <p class="drawer-note">Each position compares what charts show against what selling into the pool returns now.</p>
+  <div class="paper-tabs" role="tablist">
+    <button type="button" class="ptab on" data-tab="open" role="tab" aria-selected="true">Open <span id="openTabCount">0</span></button>
+    <button type="button" class="ptab" data-tab="closed" role="tab" aria-selected="false">Closed <span id="closedTabCount">0</span></button>
+  </div>
+  <div id="paperSummary" class="paper-summary" hidden></div>
   <div id="paperList"></div>
 </dialog>
 
