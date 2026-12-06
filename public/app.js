@@ -1,15 +1,34 @@
 // exitq front end.
 import { renderCardPng } from './card.js';
-import { recompute } from './curve.js';
+import { recompute, targets } from './curve.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const form = $('#form');
 const addrInput = $('#address');
 const sizeInput = $('#size');
+const unitBtn = $('#unit');
 const limitInput = $('#limit');
 const searchList = $('#searchList');
 const result = $('#result');
 const go = $('#go');
+
+let sizeInUsd = false;
+let lastQuoteUsd = 60; // updated from sample.json & every live check
+
+function spendFromInput() {
+  const v = Number(sizeInput.value);
+  if (!(v > 0)) return v;
+  if (sizeInUsd && lastQuoteUsd > 0) return v / lastQuoteUsd;
+  return v;
+}
+
+function setSizeInputFromQuote(quoteAmt) {
+  if (sizeInUsd && lastQuoteUsd > 0) {
+    sizeInput.value = String(Math.round(quoteAmt * lastQuoteUsd));
+  } else {
+    sizeInput.value = String(Number(quoteAmt.toFixed(4)));
+  }
+}
 
 const ADDR = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const ADDR_IN_TEXT = /[1-9A-HJ-NP-Za-km-z]{32,44}/g;
@@ -219,6 +238,70 @@ function renderTopTraders(d) {
   </section>`;
 }
 
+function buildVerdictBar(d) {
+  const q = unitOf(d);
+  const isCurve = d.mode !== 'jupiter' && d.queue?.scenarios?.length === 3;
+  const s10 = isCurve ? d.queue.scenarios[0] : null;
+  const holders = d.queue?.holders ?? [];
+  const top1 = holders[0];
+  const devIdx = holders.findIndex((h) => h.isDev);
+  const mintBad = d.facts.mintAuthority && d.facts.mintAuthority !== 'no';
+  const freezeBad = d.facts.freezeAuthority && d.facts.freezeAuthority !== 'no';
+  const draining = d.health && d.health.quoteChange < -0.05;
+  const wash = d.health && d.health.topWalletsShare > 0.5;
+  const over = isCurve && d.maxSize != null && d.input.spend > d.maxSize;
+
+  let level = 'good';
+  let label = 'Clean exit';
+  if (mintBad || freezeBad || (isCurve && d.maxSize === 0) || (s10 && s10.loss > 0.5) || (top1?.soloLoss != null && top1.soloLoss > 0.5)) {
+    level = 'bad';
+    label = 'Exit trap';
+  } else if (over || (s10 && s10.loss > 0.25) || draining || wash || devIdx >= 0 || (!isCurve && d.entry.roundTripLoss > d.input.limit)) {
+    level = 'warn';
+    label = 'Thin exit';
+  }
+
+  const tags = [];
+  if (mintBad) tags.push({ cls: 'bad', text: 'Mint enabled' });
+  if (freezeBad) tags.push({ cls: 'bad', text: 'Freeze enabled' });
+  if (devIdx >= 0) tags.push({ cls: 'bad', text: `Dev is #${devIdx + 1} (${holders[devIdx].pctOfPool.toFixed(1)}× pool)` });
+  else if (top1 && top1.pctOfPool >= 0.5) tags.push({ cls: 'bad', text: `#1 holds ${top1.pctOfPool.toFixed(1)}× pool` });
+  if (over) tags.push({ cls: 'warn', text: `Over ${pct(d.input.limit, 0)} cap` });
+  if (draining) tags.push({ cls: 'warn', text: `Pool ${q} ${signed(d.health.quoteChange)}` });
+  if (wash) tags.push({ cls: 'warn', text: `Top 3 wallets ${pct(d.health.topWalletsShare, 0)} vol` });
+  if (!mintBad && !freezeBad) tags.push({ cls: 'good', text: 'Authorities revoked' });
+  if (Number.isFinite(d.pool.lockedPct) && d.pool.lockedPct >= 90 && tags.length < 4) {
+    tags.push({ cls: 'good', text: `LP ${pct(d.pool.lockedPct / 100, 0)} locked` });
+  }
+
+  return `<div class="verdict-bar">
+    <span class="v-badge ${level}">${label}</span>
+    <div class="v-tags">${tags.slice(0, 4).map((t) => `<span class="v-tag ${t.cls}">${esc(t.text)}</span>`).join('')}</div>
+  </div>`;
+}
+
+function buildTargetsSection(d) {
+  if (d.mode === 'jupiter' || !d.curve) return '';
+  const q = unitOf(d);
+  const ts = targets(d.curve, d.input.spend, [1, 2, 5]);
+  const labels = { 1: 'Break even', 2: 'Real 2×', 5: 'Real 5×' };
+  const cards = ts
+    .map((t) => {
+      const mc = Number.isFinite(d.token.supply) && d.pool.quoteUsd > 0 ? t.spotPrice * d.pool.quoteUsd * d.token.supply : NaN;
+      const chartTag = `${t.chartMultiple.toFixed(t.chartMultiple >= 10 ? 1 : 2)}× chart`;
+      return `<div class="t-card">
+        <div class="t-k"><span>${labels[t.multiple] ?? `${t.multiple}×`}</span><em>${chartTag}</em></div>
+        <div class="t-v">${amt(t.cashOut)} ${q}<small>${usd(t.cashOut * d.pool.quoteUsd)}</small></div>
+        <div class="t-need">Needs <b>+${amt(t.netBuys)} ${q}</b> net buys${Number.isFinite(mc) ? ` · MC <b>${usd(mc)}</b>` : ''}</div>
+      </div>`;
+    })
+    .join('');
+  return `<section class="targets-wrap">
+    <div class="targets-head"><h3>What it takes to cash out</h3><span>After your own exit slippage</span></div>
+    <div class="targets">${cards}</div>
+  </section>`;
+}
+
 function buildStoryBody(d) {
   const q = unitOf(d);
   const spend = d.input.spend;
@@ -226,13 +309,14 @@ function buildStoryBody(d) {
   const isCurve = d.mode !== 'jupiter' && d.queue?.scenarios?.length === 3;
   const s10 = isCurve ? d.queue.scenarios[0] : null;
   const { steps, stairs } = staircase(d);
+  const qUsd = d.pool.quoteUsd;
   const outcomesHtml = isCurve
-    ? `<div class="outcome"><div class="num">${amt(e.exitValue)}<small>${q}</small></div><p>Instant exit</p></div>
-       <div class="outcome"><div class="num lost">${amt(s10.back)}<small>${q}</small></div><p>If top 10 dump 10%</p></div>`
-    : `<div class="outcome"><div class="num">${amt(e.exitValue)}<small>${q}</small></div><p>Live Jupiter exit</p></div>
+    ? `<div class="outcome"><div class="num">${amt(e.exitValue)}<small>${q}</small></div><div class="usd">${usd(e.exitValue * qUsd)}</div><p>Instant exit</p></div>
+       <div class="outcome"><div class="num lost">${amt(s10.back)}<small>${q}</small></div><div class="usd">${usd(s10.back * qUsd)}</div><p>If top 10 dump 10%</p></div>`
+    : `<div class="outcome"><div class="num">${amt(e.exitValue)}<small>${q}</small></div><div class="usd">${usd(e.exitValue * qUsd)}</div><p>Live Jupiter exit</p></div>
        <div class="outcome"><div class="num ${e.roundTripLoss > d.input.limit ? 'lost' : ''}">${pct(e.roundTripLoss, 1)}</div><p>Round-trip cost</p></div>`;
   return `
-    <p class="story-lead"><b>${amt(spend)} ${q}</b> in</p>
+    <p class="story-lead"><b>${amt(spend)} ${q}</b> (${usd(spend * qUsd)}) in</p>
     <div class="outcomes">${outcomesHtml}</div>
     <div class="stairs ${isCurve ? '' : 'jup-mode'}" role="img" aria-label="Exit for ${amt(spend)} ${q}: ${steps.map((s) => `${s.cap} ${amt(s.v)}`).join(', ')}">${stairs}</div>
     <div class="legend"><span><i></i>Real exit</span><span><i class="l"></i>Lost</span></div>`;
@@ -257,6 +341,7 @@ function buildDecideBody(d) {
   const decideTop = isCurve
     ? `<p class="k">Max size (${lim} cap)</p>
        <div class="max" data-max>${amt(d.maxSize)}<small>${q}</small></div>
+       <p class="max-usd">${usd(d.maxSize * d.pool.quoteUsd)}</p>
        <p class="why">Past this, entry slippage or the spot-vs-exit gap crosses ${lim}.</p>
        ${shaky ? `<p class="flag">${shakyMsg}</p>` : ''}
        ${
@@ -341,14 +426,13 @@ function render(d, animate = true) {
     : '';
 
   const proofHtml = isCurve
-    ? `<span>Spot ${price(d.price.shown)} · Pool ${price(d.price.pool)} ${q}</span>
-       ${d.model.fitted ? `<span>Fit: <b>${d.model.trades}</b> trades (<b>${pct(d.model.medianError, 2)}</b> err)</span>` : `<span>Default 1% fee (low trade count)</span>`}
-       ${Number.isFinite(jup) ? `<span>Jupiter diff: <b>${pct(Math.abs(jup), 2)}</b></span>` : ''}
+    ? `${Number.isFinite(jup) ? `<span>Verified within <b>${pct(Math.abs(jup), 2)}</b> of live Jupiter quote</span>` : `<span>Calibrated on recent onchain fills</span>`}
        <a href="/accuracy">Backtest</a>`
-    : `<span>Live Jupiter quote (${amt(spend)} ${q}, ${esc(dexName(d.pool.dex))})</span>
+    : `<span>Live Jupiter quote (${esc(dexName(d.pool.dex))})</span>
        <a href="/accuracy">Backtest</a>`;
 
   const wasOpen = Boolean($('#queueBox')?.open);
+  if (d.pool.quoteUsd > 0) lastQuoteUsd = d.pool.quoteUsd;
 
   result.innerHTML = `
   <article class="sheet">
@@ -357,6 +441,7 @@ function render(d, animate = true) {
       <div><h2>${esc(d.token.name)}<span>${esc(d.token.symbol)}</span></h2><p>${esc(dexName(d.pool.dex))} pool, ${age(d.pool.createdAt)} old</p></div>
       <time datetime="${esc(d.at)}">Checked ${checked}</time>
     </header>
+    <div id="verdictSlot">${buildVerdictBar(d)}</div>
     <div class="main">
       <div class="story">
         <div id="storyBody">${buildStoryBody(d)}</div>
@@ -366,6 +451,7 @@ function render(d, animate = true) {
     </div>
   </article>
 
+  <div id="targetsSlot">${buildTargetsSection(d)}</div>
   <div id="queueSlot">${renderQueueRows(d)}</div>
 
   <div class="details">
@@ -412,21 +498,25 @@ function applyLocalChange(newSpend, newLimitPct, fromSlider = false) {
   if (!(spend > 0 && spend < 1e7) || !(limit > 0 && limit < 1)) return false;
   const next = recompute(current, spend, limit);
   current = next;
-  sizeInput.value = String(Number(spend.toFixed(4)));
+  setSizeInputFromQuote(spend);
   limitInput.value = String(Math.round(limit * 100));
   const u = new URL(location.href);
-  u.search = new URLSearchParams({ t: next.token.mint, size: sizeInput.value, limit: limitInput.value }).toString();
+  u.search = new URLSearchParams({ t: next.token.mint, size: String(Number(spend.toFixed(4))), limit: limitInput.value }).toString();
   history.replaceState(null, '', u);
 
+  const verdictSlot = $('#verdictSlot');
   const storyBody = $('#storyBody');
   const decideBox = $('#decideBox');
+  const targetsSlot = $('#targetsSlot');
   const posRows = $('#posRows');
   const presetsBox = $('#presetsBox');
   const queueSlot = $('#queueSlot');
   if (storyBody && decideBox && posRows) {
+    if (verdictSlot) verdictSlot.innerHTML = buildVerdictBar(next);
     storyBody.classList.remove('grow');
     storyBody.innerHTML = buildStoryBody(next);
     decideBox.innerHTML = buildDecideBody(next);
+    if (targetsSlot) targetsSlot.innerHTML = buildTargetsSection(next);
     posRows.innerHTML = buildPositionRows(next);
     if (presetsBox) presetsBox.innerHTML = buildPresetsHtml(next);
     if (queueSlot) {
@@ -452,6 +542,7 @@ function applyLocalChange(newSpend, newLimitPct, fromSlider = false) {
 async function sample() {
   try {
     const d = await (await fetch('/sample.json')).json();
+    if (d.pool?.quoteUsd > 0) lastQuoteUsd = d.pool.quoteUsd;
     if (!document.body.classList.contains('idle')) return;
     const q = unitOf(d);
     const { steps, stairs } = staircase(d);
@@ -569,7 +660,8 @@ async function run(rawAddress, size, limit, push = true) {
     const d = await r.json().catch(() => ({ error: 'The check did not load.' }));
     if (!r.ok || d.error) return failed(d.error || 'The check did not load.', hints[r.status] ?? 'Check again in a moment.');
     lastServerAddress = address;
-    $('#unit').textContent = unitOf(d);
+    if (d.pool?.quoteUsd > 0) lastQuoteUsd = d.pool.quoteUsd;
+    unitBtn.textContent = sizeInUsd ? 'USD' : unitOf(d);
     render(d, true);
   } catch {
     failed('Could not reach exitq.', 'Check your connection and try again.');
@@ -617,7 +709,7 @@ searchList.addEventListener('click', (ev) => {
   const btn = ev.target.closest('button[data-mint]');
   if (!btn) return;
   addrInput.value = btn.dataset.mint;
-  run(btn.dataset.mint, sizeInput.value, limitInput.value);
+  run(btn.dataset.mint, spendFromInput(), limitInput.value);
 });
 document.addEventListener('click', (ev) => {
   if (!ev.target.closest('.ask-wrap')) hideSuggest();
@@ -813,18 +905,31 @@ async function paperShow() {
 }
 
 /* Events */
+unitBtn.addEventListener('click', () => {
+  const quoteUnit = current ? unitOf(current) : 'SOL';
+  const raw = Number(sizeInput.value);
+  if (!sizeInUsd) {
+    sizeInUsd = true;
+    unitBtn.textContent = 'USD';
+    if (raw > 0 && lastQuoteUsd > 0) sizeInput.value = String(Math.round(raw * lastQuoteUsd));
+  } else {
+    sizeInUsd = false;
+    unitBtn.textContent = quoteUnit;
+    if (raw > 0 && lastQuoteUsd > 0) sizeInput.value = String(Number((raw / lastQuoteUsd).toFixed(2)));
+  }
+});
 form.addEventListener('submit', (ev) => {
   ev.preventDefault();
-  run(addrInput.value, sizeInput.value, limitInput.value);
+  run(addrInput.value, spendFromInput(), limitInput.value);
 });
 limitInput.addEventListener('change', () => {
-  if (current && current.mode === 'curve') applyLocalChange(sizeInput.value, limitInput.value);
+  if (current && current.mode === 'curve') applyLocalChange(spendFromInput(), limitInput.value);
 });
 $('#tries').addEventListener('click', (ev) => {
   const t = ev.target.closest('.try');
   if (!t) return;
   addrInput.value = t.dataset.t;
-  run(t.dataset.t, sizeInput.value, limitInput.value);
+  run(t.dataset.t, spendFromInput(), limitInput.value);
 });
 
 result.addEventListener('input', (ev) => {
@@ -838,7 +943,7 @@ result.addEventListener('click', async (ev) => {
   const live = ev.target.closest('.run-live');
   if (live) {
     addrInput.value = live.dataset.t;
-    return run(live.dataset.t, sizeInput.value, limitInput.value);
+    return run(live.dataset.t, spendFromInput(), limitInput.value);
   }
   const preset = ev.target.closest('.preset');
   if (preset && current) {

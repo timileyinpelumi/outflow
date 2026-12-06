@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buy, entry, maxSize, poolFromPrice, queue, sell, spot } from '../src/curve';
+import { buy, entry, maxSize, poolFromPrice, queue, sell, spot, targets } from '../src/curve';
 
 // FEPE / SOL on Pump AMM, 5 Dec 2026 ~21:50 UTC: CoinGecko pool reserve $23,612.21, SOL $57.4198,
 // price 0.000002470082146 SOL. Jupiter quotes taken the same minute.
@@ -69,12 +69,28 @@ describe('paper position value', () => {
   });
 });
 
+describe('cash-out targets', () => {
+  it('computes exact net inflows to cash out 1x, 2x, 5x after exit slippage', () => {
+    const ts = targets(fepe, 10, [1, 2, 5]);
+    const b = buy(fepe, 10);
+    for (const t of ts) {
+      const afterInflow = buy(b.pool, t.netBuys).pool;
+      const realOut = sell(afterInflow, b.out).out;
+      expect(realOut).toBeCloseTo(10 * t.multiple, 4);
+      expect(t.chartMultiple).toBeGreaterThan(t.multiple);
+    }
+    expect(ts[0]!.netBuys).toBeLessThan(ts[1]!.netBuys);
+    expect(ts[1]!.netBuys).toBeLessThan(ts[2]!.netBuys);
+  });
+});
+
 describe('client curve.js parity', () => {
-  it('matches src/curve.ts exactly for entry, maxSize and queue', async () => {
+  it('matches src/curve.ts exactly for entry, maxSize, queue and targets', async () => {
     // @ts-expect-error plain browser ES module
     const client = await import('../public/curve.js');
     expect(client.entry(fepe, 12).exitValue).toBeCloseTo(entry(fepe, 12).exitValue, 12);
     expect(client.maxSize(fepe, 0.1)).toBeCloseTo(maxSize(fepe, 0.1), 12);
     expect(client.queue(fepe, 5, [2e7, 1e7]).back).toBeCloseTo(queue(fepe, 5, [2e7, 1e7]).back, 12);
+    expect(client.targets(fepe, 10)[1].netBuys).toBeCloseTo(targets(fepe, 10)[1]!.netBuys, 9);
   });
 });

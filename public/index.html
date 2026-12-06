@@ -35,7 +35,7 @@
       <label class="f f-addr"><span>Token</span>
         <input id="address" name="address" required spellcheck="false" placeholder="Mint, pool, Pump.fun / DexScreener link, or ticker" aria-autocomplete="list" aria-controls="searchList"></label>
       <label class="f f-size"><span>Size</span>
-        <span class="unit"><input id="size" name="size" type="number" min="0.001" step="any" value="5" required inputmode="decimal"><b id="unit">SOL</b></span></label>
+        <span class="unit"><input id="size" name="size" type="number" min="0.001" step="any" value="5" required inputmode="decimal"><button type="button" id="unit" class="unit-btn" title="Switch between SOL and USD">SOL</button></span></label>
       <label class="f f-limit"><span>Max loss</span>
         <select id="limit" name="limit"><option value="5">5%</option><option value="10" selected>10%</option><option value="20">20%</option><option value="30">30%</option></select></label>
       <button class="go" type="submit" id="go">Check</button>

@@ -4,11 +4,11 @@ Before you buy a fresh Solana token, exitq shows what it costs to get back out, 
 
 Paste a Solana token mint, a Pump.fun / DexScreener URL, or search by ticker, and set the size you want to buy. exitq reads the pool and the wallets that can sell before you. It then shows:
 
-- what selling straight back would return
-- what is left if the top 10 holders sell 10%, 25% or all of their tokens first
+- a one-line exit verdict (`Clean exit`, `Thin exit`, or `Exit trap`) with risk tags
+- what selling straight back returns, and what is left if the top 10 holders sell 10%, 25% or all of their tokens first
+- exact net SOL inflows and market cap needed to cash out 1× (break even), 2×, or 5× after your own exit slippage
 - the exact 10 largest wallets ahead of you (excluding the pool vault and burn addresses, with the developer wallet tagged and each wallet's solo exit impact)
-- the biggest buy that keeps your loss within a limit you choose
-- instant 0ms size and loss-limit adjustments via quick presets and a live slider
+- the biggest buy that keeps your loss within a limit you choose, with instant 0ms size/limit adjustments and a `SOL / USD` toggle
 
 You can then buy through Jupiter with the amount capped at that size, save a 1200×630 PNG verdict card, or track the position as a paper trade comparing what charts show against what selling into the pool returns.
 

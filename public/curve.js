@@ -63,6 +63,31 @@ export function queue(p, spend, ahead) {
   return { ahead: total, back, loss: 1 - back / spend };
 }
 
+export function targets(p, spend, multiples = [1, 2, 5]) {
+  const p0 = spot(p);
+  const b = buy(p, spend);
+  const afterBuy = b.pool;
+  const tokens = b.out;
+
+  return multiples.map((multiple) => {
+    const want = spend * multiple;
+    if (sell(afterBuy, tokens).out >= want) {
+      return { multiple, cashOut: want, netBuys: 0, spotPrice: spot(afterBuy), chartMultiple: spot(afterBuy) / p0 };
+    }
+    let lo = 0;
+    let hi = Math.max(afterBuy.quote, spend) * Math.max(2, multiple * 4);
+    while (sell(buy(afterBuy, hi).pool, tokens).out < want && hi < 1e12) hi *= 2;
+    for (let i = 0; i < 80; i++) {
+      const mid = (lo + hi) / 2;
+      if (sell(buy(afterBuy, mid).pool, tokens).out >= want) hi = mid;
+      else lo = mid;
+    }
+    const atExit = buy(afterBuy, hi).pool;
+    const sp = spot(atExit);
+    return { multiple, cashOut: want, netBuys: hi, spotPrice: sp, chartMultiple: sp / p0 };
+  });
+}
+
 /** Recompute all size- and limit-dependent numbers locally from a fetched curve-mode check. */
 export function recompute(d, spend, limit) {
   if (!d?.curve || d.mode !== 'curve') return d;

@@ -98,3 +98,37 @@ export function queue(p: Pool, spend: number, ahead: number[]): QueueResult {
   const back = sell(pool, b.out).out;
   return { ahead: total, back, loss: 1 - back / spend };
 }
+
+export interface Target {
+  multiple: number; // real cash-out multiple vs spend (e.g. 1 = break even, 2 = real 2x)
+  cashOut: number; // exact quote received on exit
+  netBuys: number; // net quote inflows needed into the pool after your buy
+  spotPrice: number; // pool spot price required at exit
+  chartMultiple: number; // spotPrice / initial spot (always > multiple on thin pools)
+}
+
+/** Exact net pool inflows & price needed to cash out `multiple * spend` after your own exit slippage. */
+export function targets(p: Pool, spend: number, multiples: readonly number[] = [1, 2, 5]): Target[] {
+  const p0 = spot(p);
+  const b = buy(p, spend);
+  const afterBuy = b.pool;
+  const tokens = b.out;
+
+  return multiples.map((multiple) => {
+    const want = spend * multiple;
+    if (sell(afterBuy, tokens).out >= want) {
+      return { multiple, cashOut: want, netBuys: 0, spotPrice: spot(afterBuy), chartMultiple: spot(afterBuy) / p0 };
+    }
+    let lo = 0;
+    let hi = Math.max(afterBuy.quote, spend) * Math.max(2, multiple * 4);
+    while (sell(buy(afterBuy, hi).pool, tokens).out < want && hi < 1e12) hi *= 2;
+    for (let i = 0; i < 80; i++) {
+      const mid = (lo + hi) / 2;
+      if (sell(buy(afterBuy, mid).pool, tokens).out >= want) hi = mid;
+      else lo = mid;
+    }
+    const atExit = buy(afterBuy, hi).pool;
+    const sp = spot(atExit);
+    return { multiple, cashOut: want, netBuys: hi, spotPrice: sp, chartMultiple: sp / p0 };
+  });
+}
