@@ -1,5 +1,10 @@
 // One check: everything the verdict card needs for a token, a size and a loss limit.
 import { cg, NotFound, type CgEnv } from './coingecko';
+
+/** The token trades only on pool types the model does not cover. */
+export class Unsupported extends Error {}
+
+const DEX_NAMES: Record<string, string> = { orca: 'Orca', raydium: 'Raydium', 'raydium-clmm': 'Raydium CLMM', 'raydium-cp': 'Raydium CPMM', 'raydium-launchlab': 'LaunchLab', meteora: 'Meteora', 'meteora-damm-v2': 'Meteora DAMM v2', 'pump-fun': 'the Pump.fun bonding curve' };
 import { parsePool, parseTrades, type PoolSnapshot } from './coingecko-parse';
 import { entry, maxSize, queue, sell, spot, type Pool } from './curve';
 import { fitPool } from './replay';
@@ -24,12 +29,9 @@ async function resolve(env: Env, address: string): Promise<{ token: any; poolAdd
     const token = await cg(env, 'token', `${NET}/tokens/${address}?include=top_pools`);
     const pools = ((token.included ?? []) as any[]).filter((p) => p.type === 'pool');
     if (!pools.length) throw new NotFound('No pools for that token on Solana');
-    // Deepest pool, preferring SOL-quoted ones.
-    pools.sort((a, b) => {
-      const sa = a.relationships?.quote_token?.data?.id?.endsWith(SOL) ? 1 : 0;
-      const sb = b.relationships?.quote_token?.data?.id?.endsWith(SOL) ? 1 : 0;
-      return sb - sa || n(b.attributes.reserve_in_usd) - n(a.attributes.reserve_in_usd);
-    });
+    // A PumpSwap pool first (the pool type the model is built and tested on), then SOL-quoted, then deepest.
+    const score = (p: any) => (p.relationships?.dex?.data?.id === 'pumpswap' ? 2 : 0) + (p.relationships?.quote_token?.data?.id?.endsWith(SOL) ? 1 : 0);
+    pools.sort((a, b) => score(b) - score(a) || n(b.attributes.reserve_in_usd) - n(a.attributes.reserve_in_usd));
     return { token, poolAddress: pools[0].attributes.address };
   } catch (e) {
     if (!(e instanceof NotFound)) throw e;
@@ -64,6 +66,9 @@ async function load(env: Env, address: string) {
     cg(env, 'info', `${NET}/tokens/${t.address}/info`),
   ]);
   const snap: PoolSnapshot = parsePool(poolJson);
+  if (snap.dex !== 'pumpswap') {
+    throw new Unsupported(`exitq covers PumpSwap pools, where Pump.fun tokens trade after they graduate. ${t.symbol}'s main pool is on ${DEX_NAMES[snap.dex] ?? snap.dex}.`);
+  }
   const trades = parseTrades(tradesJson, snap.baseMint);
   const info = infoJson.data.attributes;
 

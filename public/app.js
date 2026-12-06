@@ -235,6 +235,7 @@ function waiting() {
 const hints = {
   400: 'A Solana mint or pool address is 32 to 44 letters and digits.',
   404: 'If it launched in the last few minutes, check again shortly.',
+  422: 'Paste a token that graduated from Pump.fun.',
   429: 'Too many checks at once. Wait a minute and check again.',
 };
 function failed(title, hint) {

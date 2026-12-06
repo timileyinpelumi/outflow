@@ -1,0 +1,110 @@
+# exitq
+
+Before you buy a fresh Solana token, exitq shows what it costs to get back out, and the biggest size you can still exit.
+
+Paste a token that graduated from Pump.fun and the size you want to buy. exitq reads the token's PumpSwap pool and the wallets that can sell before you. It then shows:
+
+- what selling straight back would return
+- what is left if the top 10 holders sell 10%, 25% or all of their tokens first
+- the biggest buy that keeps your loss within a limit you choose
+
+You can then buy through Jupiter, with the amount capped at that size, or follow the position as a paper trade.
+
+![A check for FEPE: 5 SOL in, 4.98 back selling now, 2.39 if the top 10 holders sell 10% first](docs/screens/check.png)
+
+## Why
+
+Charts show a price and a liquidity figure. Neither tells you what *your* position sells for.
+
+Take FEPE on 6 Dec 2026. Its PumpSwap pool held about 250 SOL. A 5 SOL buy would have sold straight back for 4.98 SOL, as long as nobody else sold first. The ten largest wallets, though, held 4.4 times as many tokens as the pool. If they sold a tenth of their tokens before you, your 5 SOL came back as 2.39. exitq shows you that number before you buy.
+
+## Run it
+
+You need [Bun](https://bun.sh) (or Node 20+) and a free [CoinGecko Demo API key](https://www.coingecko.com/en/api/pricing).
+
+```sh
+bun install
+cp .env.example .dev.vars        # then put your CoinGecko key in .dev.vars
+bun run dev                      # http://localhost:8787
+```
+
+Tests: `bun run test`. Deploy to Cloudflare Workers: `bun run deploy`, after setting the same values as Worker secrets (`wrangler secret put COINGECKO_API_KEY`).
+
+| Variable | Required | What it is for |
+|---|---|---|
+| `COINGECKO_API_KEY` | yes | CoinGecko onchain data |
+| `COINGECKO_PLAN` | no | `demo` (default) or `pro` for a paid key |
+| `SOLANA_RPC_URL` | no | An RPC that serves `getTokenLargestAccounts` (Helius, Alchemy, QuickNode free tiers do). Without it, the holder queue is estimated from CoinGecko's top-10 share. |
+
+## How the CoinGecko API is used
+
+Every figure exitq shows starts from CoinGecko's onchain endpoints. A check makes four calls, or five when you paste a pool address instead of a mint. Each response is cached (15 s to 10 min, depending on the endpoint), and calls are throttled to stay inside the Demo plan's limits.
+
+| Endpoint | Used for |
+|---|---|
+| `/onchain/networks/solana/tokens/{mint}?include=top_pools` | Find the token's PumpSwap pool from a pasted mint |
+| `/onchain/networks/solana/pools/{pool}?include_composition=true` | Exact token and SOL balances of the pool, the displayed price, volume, trade counts, locked liquidity |
+| `/onchain/networks/solana/pools/{pool}/trades` | The last 300 trades: replayed to fit the pool's fee and pricing depth, to score accuracy, and to show how the pool's SOL moved over the window and who was trading |
+| `/onchain/networks/solana/tokens/{mint}/info` | Mint and freeze authority, holder count, top-10 share (the queue fallback), developer holding, graduation time |
+| `/onchain/networks/solana/trending_pools` | The pool set for the accuracy run (`scripts/accuracy.ts`) |
+
+The pool balances from `include_composition` match the chain to within about 0.1%. The price CoinGecko displays can sit slightly above what the pool actually pays, so every check shows both.
+
+## How Solana is used
+
+- **Holders ahead of you.** `getTokenLargestAccounts` returns the 20 largest token accounts. `getTokenAccountsByOwner` finds the pool's own vault so it can be left out.
+- **Buying.** The [Jupiter plugin](https://dev.jup.ag/tool-kits/plugin) handles wallet connection and the swap. It opens with the token fixed and the amount locked at your size, cut down to the biggest buy within your limit.
+- **A live second opinion.** Every check asks Jupiter's quote API what selling the same tokens returns now, and shows how far that is from exitq's figure.
+
+## How the numbers are worked out
+
+PumpSwap pools are constant-product pools with the fee taken on the SOL side. Two things make raw balances inaccurate:
+
+1. The pool prices with less than its full token balance. In the latest run the share was 87% to 99.6%, depending on the pool.
+2. The total fee differs between pools.
+
+exitq fits both for each pool from its own recent trades. It starts from the pool's current balances and walks back through each trade to get the exact state just before it. It then picks the depth share and fee that best predict what those trades actually paid out.
+
+With the fitted pool:
+
+- **Selling right away**: buy with your size, then sell all the tokens back into the pool as it is after your buy.
+- **Holders sell first**: the top 10 wallets (minus the pool's vault) each sell 10%, 25% or all of their tokens, then you sell.
+- **Biggest buy within your limit**: the largest size where both the premium you pay over the price you saw and the gap between what the chart shows and what a sale returns stay within your limit.
+
+The math is in [`src/curve.ts`](src/curve.ts) and the fitting in [`src/replay.ts`](src/replay.ts). Both are covered by tests that run against recorded CoinGecko data.
+
+## Accuracy
+
+The accuracy page (`/accuracy` in the app) is generated by [`scripts/accuracy.ts`](scripts/accuracy.ts). For each trending PumpSwap pool, the model is fitted on the older half of the pool's last 300 trades and predicts the newer half, which it never saw. On 6 Dec 2026 that came to 688 trades on 13 pools, with these results:
+
+- The median pool's median error was **0.49%**.
+- **89%** of trades were within 2%.
+- Pricing from raw balances instead missed by more than 2% on 7 of the 13 pools.
+
+Two pools missed by more than 2%, and the page shows them along with the rest. The raw CoinGecko responses behind each run are committed under [`data/accuracy/`](data/accuracy/).
+
+![Accuracy page](docs/screens/accuracy.png)
+
+## Scope
+
+- **PumpSwap pools only.** That is where Pump.fun tokens trade after graduating. If a token's main pool is elsewhere, the check says so and shows no figures. Concentrated-liquidity pools (Orca, Raydium CLMM, Meteora DLMM) need a different model.
+- **Nothing is custodied.** Swaps go through Jupiter in your own wallet. Paper trades are stored in your browser.
+
+## Layout
+
+```
+src/index.ts        Worker: /api/check, /api/exit, link previews
+src/check.ts        One check: resolve pool, fit, entry, queue, health, facts
+src/curve.ts        Constant-product math
+src/replay.ts       Walk back through trades; fit fee and depth
+src/holdout.ts      Out-of-sample scoring
+src/health.ts       Pool SOL trend, selling share, busiest wallets
+src/coingecko*.ts   CoinGecko client (cache, throttle) and parsers
+src/rpc.ts          Solana RPC reads
+public/             The page, accuracy page, fonts
+scripts/            Accuracy run; preview image source
+```
+
+<img src="docs/screens/check-phone.png" alt="A check on a phone" width="300">
+
+Data from [CoinGecko](https://www.coingecko.com/en/api). Font: Schibsted Grotesk (SIL Open Font License).

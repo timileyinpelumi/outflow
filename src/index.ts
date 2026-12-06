@@ -1,4 +1,4 @@
-import { check, exitNow, jupiterSell, type Env } from './check';
+import { check, exitNow, jupiterSell, Unsupported, type Env } from './check';
 import { NotFound, RateLimited } from './coingecko';
 
 const ADDR = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -63,6 +63,7 @@ export default {
       } catch (e) {
         if (e instanceof RateLimited) return json({ error: e.message }, 429);
         if (e instanceof NotFound) return json({ error: e.message }, 404);
+        if (e instanceof Unsupported) return json({ error: e.message }, 422);
         return json({ error: 'Something went wrong reading that token. Try again.' }, 502);
       }
     }
@@ -77,6 +78,7 @@ export default {
       } catch (e) {
         if (e instanceof RateLimited) return json({ error: e.message }, 429);
         if (e instanceof NotFound) return json({ error: e.message }, 404);
+        if (e instanceof Unsupported) return json({ error: e.message }, 422);
         return json({ error: 'Could not price that position. Try again.' }, 502);
       }
     }
