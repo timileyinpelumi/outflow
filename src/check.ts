@@ -450,14 +450,25 @@ export async function trendingPools(env: Env) {
   return out;
 }
 
-/** Rotate through active trending pools (every 5 min) so the homepage never stays pinned to one coin. */
-export async function featuredCheck(env: Env) {
+const FEATURED_CYCLE_S = 420; // 1m + 1m + 5m = 7 min per 3-coin cycle (repeating 1m, 1m, 5m, 1m, 1m, 5m)
+
+/** Deterministic rotation slot + remaining TTL in seconds for the 1m, 1m, 5m cadence. */
+export function featuredSlot(nowMs = Date.now()): { index: number; ttlSeconds: number } {
+  const sec = Math.floor(nowMs / 1000);
+  const cycle = Math.floor(sec / FEATURED_CYCLE_S);
+  const rem = sec % FEATURED_CYCLE_S;
+  const step = rem < 60 ? 0 : rem < 120 ? 1 : 2;
+  const nextBoundary = step === 0 ? 60 : step === 1 ? 120 : FEATURED_CYCLE_S;
+  return { index: cycle * 3 + step, ttlSeconds: Math.max(5, nextBoundary - rem) };
+}
+
+/** Rotate through active trending pools on a 1m, 1m, 5m cadence so the homepage stays fresh without pinning one coin. */
+export async function featuredCheck(env: Env, nowMs = Date.now()) {
   const pools = await trendingPools(env);
   if (!pools.length) throw new NotFound('No active trending pools available right now');
-  // Sort deepest first so the featured preview is always an active, liquid pool, then rotate every 5 min.
   const ranked = [...pools].sort((a, b) => b.reserveUsd - a.reserveUsd);
-  const slot = Math.floor(Date.now() / 300_000) % ranked.length;
-  const pick = ranked[slot]!;
+  const { index } = featuredSlot(nowMs);
+  const pick = ranked[index % ranked.length]!;
   return check(env, { address: pick.mint, spend: 5, limit: 0.1 });
 }
 

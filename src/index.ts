@@ -1,4 +1,4 @@
-import { check, exitNow, featuredCheck, jupiterSell, searchTokens, trendingPools, Unsupported, type Env } from './check';
+import { check, exitNow, featuredCheck, featuredSlot, jupiterSell, searchTokens, trendingPools, Unsupported, type Env } from './check';
 import { NotFound, RateLimited } from './coingecko';
 
 const ADDR = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -104,10 +104,11 @@ export default {
       });
     }
     if (url.pathname === '/api/featured') {
-      return edgeCached(req, 300, 60, async () => {
+      const { ttlSeconds } = featuredSlot();
+      return edgeCached(req, ttlSeconds, 15, async () => {
         try {
           const d = await featuredCheck(env);
-          return json(d, 200, 'public, max-age=300, stale-while-revalidate=60');
+          return json(d, 200, `public, max-age=${ttlSeconds}, stale-while-revalidate=15`);
         } catch (e) {
           if (e instanceof RateLimited) return json({ error: e.message }, 429);
           if (e instanceof NotFound) return json({ error: e.message }, 404);

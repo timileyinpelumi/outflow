@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { check, exitNow, featuredCheck, isBurnOwner, resetJupiterCache, searchTokens, trendingPools, withoutPoolVault } from '../src/check';
+import { check, exitNow, featuredCheck, featuredSlot, isBurnOwner, resetJupiterCache, searchTokens, trendingPools, withoutPoolVault } from '../src/check';
 import { resetCgState } from '../src/coingecko';
 import { parsePool, parseTrades } from '../src/coingecko-parse';
 import { resetRpcCache } from '../src/rpc';
@@ -220,5 +220,14 @@ describe('check (recorded FEPE data)', () => {
     const r = await featuredCheck(env);
     expect(r.token.mint).toBe(MINT);
     expect(r.input.spend).toBe(5);
+  });
+
+  it('featuredSlot follows the 1m, 1m, 5m, 1m, 1m, 5m cadence', () => {
+    expect(featuredSlot(0)).toEqual({ index: 0, ttlSeconds: 60 });
+    expect(featuredSlot(60_000)).toEqual({ index: 1, ttlSeconds: 60 });
+    expect(featuredSlot(120_000)).toEqual({ index: 2, ttlSeconds: 300 });
+    expect(featuredSlot(420_000)).toEqual({ index: 3, ttlSeconds: 60 });
+    expect(featuredSlot(480_000)).toEqual({ index: 4, ttlSeconds: 60 });
+    expect(featuredSlot(540_000)).toEqual({ index: 5, ttlSeconds: 300 });
   });
 });
