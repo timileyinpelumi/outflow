@@ -29,22 +29,18 @@
     <p class="note" id="when"></p>
 
     <div class="prose">
-      <h2>Methodology</h2>
-      <p>Starting from current reserves, we replay trades backward to reconstruct the exact pool state before each fill ($20+ trades), then compare predicted output against actual onchain payout.</p>
-      <h2>Why raw vault balances drift</h2>
-      <p>PumpSwap pools price off 87–99.6% of their raw token balance, with pool-specific fees. Fitting both parameters from recent trades cuts median error from several percent down to under 0.5%.</p>
-      <h2>Outliers</h2>
-      <p>Two pools exceeded 2% median error in this run: Slingoor (only 24 trades to fit) and Pois (noisy bidirectional spread). Checks flag low-count or loose-fit pools inline.</p>
+      <h2>How this is tested</h2>
+      <p>For each pool, exitq learns the pool's effective depth and fee from older trades, then predicts what every newer trade ($20+) actually paid out onchain.</p>
+      <h2>Why raw liquidity numbers mislead</h2>
+      <p>Raw pool balances often overstate real sell depth by several percent. Calibrating each pool from its own recent fills brings median error under 0.5%.</p>
       <h2>Live Jupiter cross-check</h2>
-      <p>Every check also pulls a live Jupiter sell quote for the same size and prints the delta.</p>
-      <h2>Reproduce</h2>
-      <p>Raw CoinGecko snapshots live in <code>data/accuracy/</code>. Run <code>bun scripts/accuracy.ts</code> with your own key to score a fresh set.</p>
+      <p>Every check also compares against a live Jupiter sell quote for the same size and flags pools with thin history or loose fits.</p>
     </div>
   </article>
 </main>
 
 <footer class="foot wrap">
-  <p>Data: <a href="https://www.coingecko.com/en/api">CoinGecko</a></p>
+  <p>Data: <a href="https://www.coingecko.com/en/api">CoinGecko</a> · <a href="https://github.com/timileyinpelumi/exitq" target="_blank" rel="noopener">Open source on GitHub</a></p>
 </footer>
 <script src="/accuracy.js" type="module"></script>
 </body>
