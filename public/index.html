@@ -1,1 +1,71 @@
-<!doctype html><title>exitq</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>exitq: what it costs to get back out</title>
+<meta name="description" content="Before you buy a fresh Solana token, see what it costs to get back out, and the biggest size you can still exit.">
+<link rel="preload" href="/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="top">
+  <a class="mark" href="/" aria-label="exitq home">exitq</a>
+</header>
+
+<main>
+  <section class="ask">
+    <h1>See what it costs to get back out before you buy.</h1>
+    <p class="lede">Paste a Solana token. exitq prices your exit from the pool itself and from the holders who can sell before you.</p>
+
+    <form id="form" class="form" autocomplete="off">
+      <label class="field addr">
+        <span>Token or pool address</span>
+        <input id="address" name="address" required spellcheck="false" placeholder="e.g. 5pw5jABq…pump" inputmode="text">
+      </label>
+      <label class="field size">
+        <span>Your buy</span>
+        <span class="unit-wrap"><input id="size" name="size" type="number" min="0.001" step="any" value="5" required><b id="unit">SOL</b></span>
+      </label>
+      <label class="field limit">
+        <span>Loss limit</span>
+        <select id="limit" name="limit">
+          <option value="5">5%</option>
+          <option value="10" selected>10%</option>
+          <option value="20">20%</option>
+          <option value="30">30%</option>
+        </select>
+      </label>
+      <button class="go" type="submit" id="go">Check exit</button>
+    </form>
+  </section>
+
+  <section class="desk" id="desk" aria-live="polite">
+    <div class="result" id="result">
+      <div class="feed"><div class="slot" aria-hidden="true"></div><div class="paper"><div class="slip slip-empty" id="empty">
+        <p class="empty-lead">Nothing checked yet.</p>
+        <p>Try a token that graduated from Pump.fun recently:</p>
+        <div class="tries">
+          <button type="button" class="try" data-t="5pw5jABqGauY2eM34yij1UxvX2r1HGtkqyWRuZF9pump">FEPE</button>
+          <button type="button" class="try" data-t="9NrYqxtu8iunrtYABoKnYvqX3zxKziVrkBquCmm8pump">SQI</button>
+        </div>
+      </div></div></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Pool data, trades and token info from <a href="https://www.coingecko.com/en/api">CoinGecko</a>. Holder balances from Solana RPC.</p>
+</footer>
+
+<template id="tpl-loading">
+  <div class="slip slip-loading"><p>Reading the pool…</p><div class="ghost"></div><div class="ghost"></div><div class="ghost short"></div><div class="ghost"></div></div>
+</template>
+
+<template id="tpl-error">
+  <div class="slip slip-error"><p class="err-title"></p><p class="err-hint"></p></div>
+</template>
+
+<script src="/app.js" type="module"></script>
+</body>
+</html>
