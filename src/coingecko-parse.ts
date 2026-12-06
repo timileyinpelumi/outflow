@@ -14,9 +14,14 @@ export interface PoolSnapshot {
   lockedPct: number | null;
   dex: string;
   createdAt: string;
+  tx24: { buys: number; sells: number; buyers: number; sellers: number };
+  tx1h: { buys: number; sells: number; buyers: number; sellers: number };
+  vol24Usd: number;
+  vol1hUsd: number;
 }
 
 const num = (v: unknown) => (v == null ? NaN : Number(v));
+const txs = (t: any) => ({ buys: num(t?.buys), sells: num(t?.sells), buyers: num(t?.buyers), sellers: num(t?.sellers) });
 const tail = (id: string) => id.slice(id.indexOf('_') + 1);
 
 export function parsePool(json: any): PoolSnapshot {
@@ -35,6 +40,10 @@ export function parsePool(json: any): PoolSnapshot {
     lockedPct: a.locked_liquidity_percentage == null ? null : num(a.locked_liquidity_percentage),
     dex: tail(d.relationships.dex.data.id),
     createdAt: a.pool_created_at,
+    tx24: txs(a.transactions?.h24),
+    tx1h: txs(a.transactions?.h1),
+    vol24Usd: num(a.volume_usd?.h24),
+    vol1hUsd: num(a.volume_usd?.h1),
   };
 }
 

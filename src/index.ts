@@ -1,0 +1,43 @@
+import { check, jupiterSell, type Env } from './check';
+import { NotFound, RateLimited } from './coingecko';
+
+const ADDR = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' },
+  });
+
+export default {
+  async fetch(req: Request, env: Env & { ASSETS?: Fetcher }): Promise<Response> {
+    const url = new URL(req.url);
+    if (url.pathname === '/api/check') {
+      const address = (url.searchParams.get('address') ?? '').trim();
+      const spend = Number(url.searchParams.get('size') ?? '1');
+      const limit = Number(url.searchParams.get('limit') ?? '10') / 100;
+      if (!ADDR.test(address)) return json({ error: 'Paste a Solana token or pool address.' }, 400);
+      if (!(spend > 0 && spend < 1e7)) return json({ error: 'Size must be a positive number.' }, 400);
+      if (!(limit > 0 && limit < 1)) return json({ error: 'Loss limit must be between 0 and 100%.' }, 400);
+      try {
+        const result = await check(env, { address, spend, limit });
+        // Independent live check: Jupiter's quote for the same sale into the pool as it is now.
+        let jupiter: { back: number | null; diff: number | null } = { back: null, diff: null };
+        try {
+          const back = await jupiterSell(result.token.mint, result.pool.quoteMint, result.crossCheck.tokens, result.token.decimals, result.pool.quoteIsSol ? 9 : 6);
+          if (back) jupiter = { back, diff: result.crossCheck.predicted / back - 1 };
+        } catch {
+          /* cross-check only */
+        }
+        return json({ ...result, jupiter });
+      } catch (e) {
+        if (e instanceof RateLimited) return json({ error: e.message }, 429);
+        if (e instanceof NotFound) return json({ error: e.message }, 404);
+        return json({ error: 'Something went wrong reading that token. Try again.' }, 502);
+      }
+    }
+    if (env.ASSETS) return env.ASSETS.fetch(req);
+    return new Response('Not found', { status: 404 });
+  },
+} satisfies ExportedHandler<Env & { ASSETS?: Fetcher }>;
+
