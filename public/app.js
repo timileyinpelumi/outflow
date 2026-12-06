@@ -8,7 +8,31 @@ const addrInput = $('#address');
 const sizeInput = $('#size');
 const unitBtn = $('#unit');
 const limitInput = $('#limit');
+const limitBtn = $('#limitBtn');
+const limitLabel = $('#limitLabel');
+const limitMenu = $('#limitMenu');
 const searchList = $('#searchList');
+
+function setLimitValue(val) {
+  const v = String(val);
+  limitInput.value = v;
+  limitLabel.textContent = `${v}%`;
+  limitMenu.querySelectorAll('button[data-val]').forEach((b) => {
+    const on = b.dataset.val === v;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+}
+
+function toggleLimitMenu(open) {
+  const next = open ?? limitMenu.hidden;
+  limitMenu.hidden = !next;
+  limitBtn.setAttribute('aria-expanded', String(next));
+  if (next) {
+    const active = limitMenu.querySelector('.on') ?? limitMenu.querySelector('button');
+    active?.focus();
+  }
+}
 const result = $('#result');
 const go = $('#go');
 
@@ -499,7 +523,7 @@ function applyLocalChange(newSpend, newLimitPct, fromSlider = false) {
   const next = recompute(current, spend, limit);
   current = next;
   setSizeInputFromQuote(spend);
-  limitInput.value = String(Math.round(limit * 100));
+  setLimitValue(Math.round(limit * 100));
   const u = new URL(location.href);
   u.search = new URLSearchParams({ t: next.token.mint, size: String(Number(spend.toFixed(4))), limit: limitInput.value }).toString();
   history.replaceState(null, '', u);
@@ -918,12 +942,42 @@ unitBtn.addEventListener('click', () => {
     if (raw > 0 && lastQuoteUsd > 0) sizeInput.value = String(Number((raw / lastQuoteUsd).toFixed(2)));
   }
 });
+limitBtn.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  toggleLimitMenu();
+});
+$('#limitField').addEventListener('click', (ev) => {
+  if (ev.target.closest('.sel-menu') || ev.target.closest('.sel-btn')) return;
+  toggleLimitMenu();
+});
+limitMenu.addEventListener('click', (ev) => {
+  const opt = ev.target.closest('button[data-val]');
+  if (!opt) return;
+  setLimitValue(opt.dataset.val);
+  toggleLimitMenu(false);
+  limitBtn.focus();
+  if (current && current.mode === 'curve') applyLocalChange(spendFromInput(), limitInput.value);
+});
+limitMenu.addEventListener('keydown', (ev) => {
+  const opts = [...limitMenu.querySelectorAll('button[data-val]')];
+  const idx = opts.indexOf(document.activeElement);
+  if (ev.key === 'Escape') {
+    toggleLimitMenu(false);
+    limitBtn.focus();
+  } else if (ev.key === 'ArrowDown') {
+    ev.preventDefault();
+    opts[(idx + 1) % opts.length]?.focus();
+  } else if (ev.key === 'ArrowUp') {
+    ev.preventDefault();
+    opts[(idx - 1 + opts.length) % opts.length]?.focus();
+  }
+});
+document.addEventListener('click', (ev) => {
+  if (!ev.target.closest('#limitField')) toggleLimitMenu(false);
+});
 form.addEventListener('submit', (ev) => {
   ev.preventDefault();
   run(addrInput.value, spendFromInput(), limitInput.value);
-});
-limitInput.addEventListener('change', () => {
-  if (current && current.mode === 'curve') applyLocalChange(spendFromInput(), limitInput.value);
 });
 $('#tries').addEventListener('click', (ev) => {
   const t = ev.target.closest('.try');
@@ -1026,7 +1080,7 @@ drawer.addEventListener('click', (ev) => {
 function fromUrl() {
   const p = new URLSearchParams(location.search);
   if (p.get('size')) sizeInput.value = p.get('size');
-  if (p.get('limit')) limitInput.value = p.get('limit');
+  if (p.get('limit')) setLimitValue(p.get('limit'));
   const t = p.get('t');
   if (t) {
     addrInput.value = t;

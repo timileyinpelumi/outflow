@@ -77,11 +77,63 @@ body:not(.idle) .ask { margin-top: 0.4rem; }
 .f input, .f select { width: 100%; border: 0; background: transparent; padding: 0; font: inherit; font-size: 1.02rem; font-weight: 500; color: var(--ink); outline: none; min-width: 0; }
 .f input::placeholder { color: #a8aebb; font-weight: 400; }
 .f:focus-within { background: #f6f7f9; border-radius: 10px; }
-.f-limit { border-right: 0; }
+.f-limit { border-right: 0; position: relative; }
 .unit { display: flex; align-items: center; gap: 0.35rem; }
 .unit-btn { border: 1px solid var(--line); background: var(--canvas); color: var(--slate); border-radius: 6px; padding: 0.12rem 0.45rem; font-weight: 650; font-size: 0.78rem; cursor: pointer; flex: none; transition: border-color 0.12s, color 0.12s; }
 .unit-btn:hover { border-color: var(--ink); color: var(--ink); }
-.f select { appearance: none; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23586176' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.1rem center; background-size: 0.7rem; }
+.sel-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-size: 1.02rem;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+.sel-btn:focus-visible { outline: none; }
+.sel-btn svg { width: 0.72rem; height: 0.72rem; color: var(--slate); transition: transform 0.16s ease; flex: none; }
+.sel-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.sel-menu {
+  position: absolute;
+  top: calc(100% + 0.55rem);
+  right: 0;
+  min-width: 8.5rem;
+  z-index: 18;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 14px 36px -12px rgb(18 24 40 / 0.22);
+  padding: 0.3rem;
+  display: grid;
+  gap: 0.1rem;
+}
+.sel-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  font-size: 0.94rem;
+  font-weight: 550;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+.sel-menu button:hover, .sel-menu button:focus-visible { background: #f2f4f7; outline: none; }
+.sel-menu button svg { width: 0.95rem; height: 0.95rem; color: var(--ink); opacity: 0; stroke-width: 2.2; }
+.sel-menu button.on { background: #f2f4f7; font-weight: 650; }
+.sel-menu button.on svg { opacity: 1; }
 .go { border: 0; border-radius: 10px; background: var(--ink); color: #fff; font-weight: 600; padding: 0 1.6rem; min-height: 3.4rem; cursor: pointer; transition: background 0.15s; }
 .go:hover { background: #26304a; }
 .go[disabled] { opacity: 0.55; cursor: progress; }

@@ -36,8 +36,19 @@
         <input id="address" name="address" required spellcheck="false" placeholder="Mint, pool, Pump.fun / DexScreener link, or ticker" aria-autocomplete="list" aria-controls="searchList"></label>
       <label class="f f-size"><span>Size</span>
         <span class="unit"><input id="size" name="size" type="number" min="0.001" step="any" value="5" required inputmode="decimal"><button type="button" id="unit" class="unit-btn" title="Switch between SOL and USD">SOL</button></span></label>
-      <label class="f f-limit"><span>Max loss</span>
-        <select id="limit" name="limit"><option value="5">5%</option><option value="10" selected>10%</option><option value="20">20%</option><option value="30">30%</option></select></label>
+      <div class="f f-limit" id="limitField"><span>Max loss</span>
+        <input type="hidden" id="limit" name="limit" value="10">
+        <button type="button" class="sel-btn" id="limitBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="limitMenu">
+          <span id="limitLabel">10%</span>
+          <svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg>
+        </button>
+        <div class="sel-menu" id="limitMenu" role="listbox" aria-label="Max loss" hidden>
+          <button type="button" role="option" data-val="5" aria-selected="false"><span>5%</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg></button>
+          <button type="button" role="option" data-val="10" aria-selected="true" class="on"><span>10%</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg></button>
+          <button type="button" role="option" data-val="20" aria-selected="false"><span>20%</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg></button>
+          <button type="button" role="option" data-val="30" aria-selected="false"><span>30%</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg></button>
+        </div>
+      </div>
       <button class="go" type="submit" id="go">Check</button>
     </form>
     <div id="searchList" class="suggest" role="listbox" hidden></div>
