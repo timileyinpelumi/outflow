@@ -231,6 +231,9 @@ body.idle .result { margin-top: 3.2rem; }
 .table td { padding: 0.6rem 0.5rem 0.6rem 0; border-bottom: 1px solid var(--line); }
 .table td.r, .table th.r { text-align: right; }
 .prose { color: var(--slate); max-width: 40rem; }
+.prose code { font-size: 0.9em; background: #e6e9ee; padding: 0.05rem 0.35rem; border-radius: 4px; color: var(--ink); }
+.table a { text-decoration: none; font-weight: 550; }
+.table a:hover { text-decoration: underline; }
 .prose h2 { color: var(--ink); font-size: 1.1rem; font-weight: 650; margin: 2.4rem 0 0.5rem; }
 
 @media (max-width: 900px) {

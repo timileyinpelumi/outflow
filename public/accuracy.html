@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accuracy | exitq</title>
+<meta name="description" content="How close exitq's predicted fills are to real trades, tested on trades the model never saw.">
+<meta name="theme-color" content="#f2f3f5">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="bar">
+  <a class="mark" href="/" aria-label="exitq home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h9M4 19h9M4 5v14M13 12h8M17 8l4 4-4 4"/></svg>exitq</a>
+  <nav class="nav"><a href="/" >Check a token</a></nav>
+</header>
+
+<main class="wrap">
+  <article class="page">
+    <h1>How close are the numbers?</h1>
+    <p class="lede">For each pool, exitq fits its model on the older half of the pool's last 300 trades, then predicts every newer trade it never saw. These are the results of the latest run, every pool included.</p>
+
+    <div class="figs" id="figs"></div>
+    <table class="table" id="table">
+      <thead><tr><th>Pool</th><th class="r">Unseen trades</th><th class="r">Median error</th><th class="r">Within 2%</th><th class="r">From raw balances</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="note" id="when"></p>
+
+    <div class="prose">
+      <h2>What is predicted</h2>
+      <p>For every trade of $20 or more, the model starts from the pool's exact state just before it and predicts what the trader received. The state comes from walking back from the current reserves through each later trade. The error is the prediction against what the trade actually paid out onchain.</p>
+      <h2>Why raw balances miss</h2>
+      <p>PumpSwap pools often price with less than their full token balance. In this run the share ranged from 87% to 99.6%, depending on the pool. Pricing from the full balance overstates depth, by several percent in some pools. exitq fits that share and the fee for each pool from its own trades, which is the difference between the two error columns.</p>
+      <h2>Where it misses</h2>
+      <p>Two pools in this run missed by more than 2%. Slingoor had only 24 trades to fit on. Pois had plenty, and its errors run in both directions; the cause is not known yet. A check shows a warning next to its numbers when the pool's own fit is poor or rests on few trades.</p>
+      <h2>Checked live, too</h2>
+      <p>Every check also asks Jupiter to quote the same sale and shows how far apart the two are.</p>
+      <h2>Run it yourself</h2>
+      <p>The raw CoinGecko responses for each run are saved in the repository under <code>data/accuracy/</code>. <code>bun scripts/accuracy.ts</code> fetches a fresh set with your own key and scores it.</p>
+    </div>
+  </article>
+</main>
+
+<footer class="foot wrap">
+  <p>Pool reserves and trades from <a href="https://www.coingecko.com/en/api">CoinGecko</a>.</p>
+</footer>
+<script src="/accuracy.js" type="module"></script>
+</body>
+</html>

@@ -110,6 +110,12 @@ function render(d) {
     : `Estimated from CoinGecko's top-10 share of supply; the wallet list could not be read.`;
 
   const jup = d.jupiter?.diff;
+  const shaky = !d.model.fitted || d.model.trades < 30 || d.model.medianError > 0.02;
+  const shakyMsg = !d.model.fitted
+    ? 'Too few recent trades to fit this pool. Treat these figures as rough.'
+    : d.model.medianError > 0.02
+      ? `This pool's recent trades fit the model loosely (median error ${pct(d.model.medianError, 1)}). Treat these figures as rough.`
+      : `Fitted on only ${d.model.trades} recent trades. Treat these figures as rough.`;
   const auth = (v, yes) => (v === 'no' ? 'Renounced' : `<span class="bad">${yes}</span>`);
 
   result.innerHTML = `
@@ -133,6 +139,7 @@ function render(d) {
         <p class="k">Biggest buy within your ${lim} loss limit</p>
         <div class="max">${amt(d.maxSize)}<small>${q}</small></div>
         <p class="why">Past this size, the price you pay or the gap between the chart and a sale goes over ${lim}.</p>
+        ${shaky ? `<p class="flag">${shakyMsg}</p>` : ''}
         ${over ? `<p class="flag">${amt(spend)} ${q} is over your limit. The buy below is capped at ${amt(buyAmt)} ${q}.</p>` : `<p class="flag ok">${amt(spend)} ${q} is within your limit.</p>`}
         <div class="btns">
           <button type="button" class="btn" id="buy">Buy ${amt(buyAmt)} ${q} with Jupiter</button>

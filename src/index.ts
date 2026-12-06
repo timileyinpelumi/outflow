@@ -9,6 +9,36 @@ const json = (body: unknown, status = 200) =>
     headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' },
   });
 
+// Link-preview crawlers get the check's own numbers in the title and description.
+const PREVIEW_BOT = /bot|crawler|spider|twitter|facebookexternalhit|slack|discord|telegram|whatsapp|linkedin|embedly|preview/i;
+
+const fmt = (x: number) => x.toLocaleString('en-US', { maximumFractionDigits: x >= 100 ? 0 : x >= 1 ? 2 : 3 });
+
+async function withPreview(req: Request, url: URL, env: Env & { ASSETS?: Fetcher }): Promise<Response> {
+  const page = await env.ASSETS!.fetch(new Request(new URL('/', url), req));
+  const address = url.searchParams.get('t')!.trim();
+  const spend = Number(url.searchParams.get('size') ?? '5');
+  const limit = Number(url.searchParams.get('limit') ?? '10') / 100;
+  if (!ADDR.test(address) || !(spend > 0) || !(limit > 0 && limit < 1)) return page;
+  try {
+    const d = await check(env, { address, spend, limit });
+    const q = d.pool.quoteIsSol ? 'SOL' : (d.pool.name.split('/')[1] ?? 'USDC').trim();
+    const title = `${d.token.symbol}: ${fmt(spend)} ${q} in, ${fmt(d.entry.exitValue)} back | exitq`;
+    const desc = `Selling right away returns ${fmt(d.entry.exitValue)} ${q}. If the top 10 holders sell 10% first, ${fmt(d.queue.scenarios[0]!.back)} ${q}. Biggest buy within a ${Math.round(limit * 100)}% loss limit: ${fmt(d.maxSize)} ${q}.`;
+    const image = new URL('/og.png', url).toString();
+    const set = (v: string) => ({ element: (el: Element) => { el.setAttribute('content', v); } });
+    return new HTMLRewriter()
+      .on('title', { element: (el) => { el.setInnerContent(title); } })
+      .on('meta[property="og:title"]', set(title))
+      .on('meta[property="og:description"]', set(desc))
+      .on('meta[name="description"]', set(desc))
+      .on('meta[property="og:image"]', set(image))
+      .transform(page);
+  } catch {
+    return page;
+  }
+}
+
 export default {
   async fetch(req: Request, env: Env & { ASSETS?: Fetcher }): Promise<Response> {
     const url = new URL(req.url);
@@ -49,6 +79,9 @@ export default {
         if (e instanceof NotFound) return json({ error: e.message }, 404);
         return json({ error: 'Could not price that position. Try again.' }, 502);
       }
+    }
+    if (url.pathname === '/' && url.searchParams.get('t') && env.ASSETS && PREVIEW_BOT.test(req.headers.get('user-agent') ?? '')) {
+      return withPreview(req, url, env);
     }
     if (env.ASSETS) return env.ASSETS.fetch(req);
     return new Response('Not found', { status: 404 });

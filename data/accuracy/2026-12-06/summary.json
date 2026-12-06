@@ -1,0 +1,324 @@
+{
+ "at": "2026-12-06T07:26:16.017Z",
+ "dex": "pumpswap",
+ "pools": 13,
+ "tradesTested": 688,
+ "medianOfPoolMedians": 0.004900128344474952,
+ "within1": 0.8008720930232558,
+ "within2": 0.8866279069767442,
+ "rawVaultMedianOfMedians": 0.021990172381903372,
+ "rows": [
+  {
+   "pool": "2kL8RRToQjbs1n4oWzELA7G359Fmq4ADiMBrnzA8v8vj",
+   "name": "FEPE / SOL",
+   "reserveUsd": 29921.7383,
+   "fittedOn": 63,
+   "fee": 0,
+   "baseScale": 0.9499999999999997,
+   "unseen": {
+    "fee": 0,
+    "trades": 48,
+    "medianError": 0.011487214753643782,
+    "within1": 0.4583333333333333,
+    "within2": 0.9166666666666666,
+    "bias": 0.011467077045865137
+   },
+   "rawVault": {
+    "fee": 0.01,
+    "trades": 48,
+    "medianError": 0.062145844410811946,
+    "within1": 0,
+    "within2": 0,
+    "bias": 0.05816714035342385
+   }
+  },
+  {
+   "pool": "HDdRBMyVg8BXH8Zwz3EYLhsBfssS3RDncM16xa16bypB",
+   "name": "P=NIS / SOL",
+   "reserveUsd": 48979.749,
+   "fittedOn": 73,
+   "fee": 0.0053,
+   "baseScale": 0.9559999999999995,
+   "unseen": {
+    "fee": 0.0053,
+    "trades": 54,
+    "medianError": 0.006324336443211509,
+    "within1": 0.9814814814814815,
+    "within2": 0.9814814814814815,
+    "bias": -0.0024669371103923643
+   },
+   "rawVault": {
+    "fee": 0.01,
+    "trades": 54,
+    "medianError": 0.03810995602043188,
+    "within1": 0,
+    "within2": 0,
+    "bias": 0.034651455667728204
+   }
+  },
+  {
+   "pool": "Fe7bpDYCs74GqiCUF14HwgUMToPKV1d9mDYVX5BTohFr",
+   "name": "CLAUDIA / SOL",
+   "reserveUsd": 458260.0008,
+   "fittedOn": 49,
+   "fee": 0.002499999999999999,
+   "baseScale": 0.9949999999999997,
+   "unseen": {
+    "fee": 0.002499999999999999,
+    "trades": 70,
+    "medianError": 0.00016305066049249195,
+    "within1": 0.9428571428571428,
+    "within2": 0.9571428571428572,
+    "bias": -0.00008982567472914926
+   },
+   "rawVault": {
+    "fee": 0.01,
+    "trades": 70,
+    "medianError": 0.005049085562017552,
+    "within1": 0.5428571428571428,
+    "within2": 0.9428571428571428,
+    "bias": -0.003575885995608874
+   }
+  },
+  {
+   "pool": "cb4GFRgEitfu5qtxfRMiqzsaVPwgbD3HEor4cs2jFpn",
+   "name": "QI / SOL",
+   "reserveUsd": 87646.8255,
+   "fittedOn": 54,
+   "fee": 0.005900000000000002,
+   "baseScale": 0.9854999999999994,
+   "unseen": {
+    "fee": 0.005900000000000002,
+    "trades": 53,
+    "medianError": 0.006261779747985585,
+    "within1": 0.9245283018867925,
+    "within2": 0.9811320754716981,
+    "bias": -0.0005958011402271701
+   },
+   "rawVault": {
+    "fee": 0.01,
+    "trades": 53,
+    "medianError": 0.010038234578146898,
+    "within1": 0.4716981132075472,
+    "within2": 0.8679245283018868,
+    "bias": 0.0036724979845206285
+   }
+  },
+  {
+   "pool": "AnrsZsvGXjzjGthi9H7bWy9Xr4RELdnwHKMS5cTfqVeR",
+   "name": "Blep / SOL",
+   "reserveUsd": 31821.1257,
+   "fittedOn": 40,
+   "fee": 0.006700000000000001,
+   "baseScale": 0.9414999999999993,
+   "unseen": {
+    "fee": 0.006700000000000001,
+    "trades": 56,
+    "medianError": 0.004900128344474952,
+    "within1": 0.9285714285714286,
+    "within2": 1,
+    "bias": -0.0011033431368102642
+   },
+   "rawVault": {
+    "fee": 0.01,
+    "trades": 56,
+    "medianError": 0.06189114136376106,
+    "within1": 0,
+    "within2": 0,
+    "bias": -0.04702272320899514
+   }
+  },
+  {
+   "pool": "Ho1aSG6WGH1FfXdEHrK2f4Ggt1Hoxo9s5jcLMDqeyeBz",
+   "name": "mihao / SOL",
+   "reserveUsd": 200372.1841,
+   "fittedOn": 60,
+   "fee": 0.0032999999999999995,
+   "baseScale": 0.9794999999999996,
+   "unseen": {
+    "fee": 0.0032999999999999995,
+    "trades": 75,
+    "medianError": 0.006365625448061074,
+    "within1": 0.8,
+    "within2": 1,
+    "bias": -0.004990130805399229
+   },
+   "rawVault": {
+    "fee": 0.01,
+    "trades": 75,
+    "medianError": 0.008956591296644278,
+    "within1": 0.6266666666666667,
+    "within2": 0.7733333333333333,
+    "bias": 0.006794366958454923
+   }
+  },
+  {
+   "pool": "6QBZTrQjWFe5o57yVivdHbjizXoWRV4pw5nZ9iCSgBby",
+   "name": "Jesus / SOL",
+   "reserveUsd": 44527.671,
+   "fittedOn": 51,
+   "fee": 0.005100000000000002,
+   "baseScale": 0.9519999999999995,
+   "unseen": {
+    "fee": 0.005100000000000002,
+    "trades": 58,
+    "medianError": 0.004867236980162004,
+    "within1": 0.7413793103448276,
+    "within2": 0.8620689655172413,
+    "bias": -0.0010892005219272916
+   },
+   "rawVault": {
+    "fee": 0.01,
+    "trades": 58,
+    "medianError": 0.04399600248087787,
+    "within1": 0.05172413793103448,
+    "within2": 0.08620689655172414,
+    "bias": 0.04082453190640711
+   }
+  },
+  {
+   "pool": "HAUVBmNthCFmG9SRXMvZ1GAXNpU955hkPdSAsC2cx4C8",
+   "name": "JOB / SOL",
+   "reserveUsd": 249241.8348,
+   "fittedOn": 57,
+   "fee": 0.0028999999999999994,
+   "baseScale": 0.9914999999999996,
+   "unseen": {
+    "fee": 0.0028999999999999994,
+    "trades": 64,
+    "medianError": 0.00012565664403751953,
+    "within1": 1,
+    "within2": 1,
+    "bias": -0.0000541238439351055
+   },
+   "rawVault": {
+    "fee": 0.01,
+    "trades": 64,
+    "medianError": 0.0012475491148644657,
+    "within1": 0.609375,
+    "within2": 1,
+    "bias": 0.0011617036269400138
+   }
+  },
+  {
+   "pool": "3qCiZdvg6GeU9jr3f57het9FDVuKej4zv5ZeJhmDmpXL",
+   "name": "Pois / SOL",
+   "reserveUsd": 112319.8822,
+   "fittedOn": 64,
+   "fee": 0.003999999999999999,
+   "baseScale": 0.9599999999999995,
+   "unseen": {
+    "fee": 0.003999999999999999,
+    "trades": 55,
+    "medianError": 0.0314354107847602,
+    "within1": 0.21818181818181817,
+    "within2": 0.2545454545454545,
+    "bias": -0.0025277659616087522
+   },
+   "rawVault": {
+    "fee": 0.01,
+    "trades": 55,
+    "medianError": 0.012360088796221858,
+    "within1": 0.43636363636363634,
+    "within2": 0.7454545454545455,
+    "bias": -0.008685168461194492
+   }
+  },
+  {
+   "pool": "FnHWfV49ywCtGCDTyf34AVN8BiXxcgXUKqLctkrkP1gQ",
+   "name": "JIMMY / SOL",
+   "reserveUsd": 37383.3713,
+   "fittedOn": 39,
+   "fee": 0.007100000000000002,
+   "baseScale": 0.9519999999999995,
+   "unseen": {
+    "fee": 0.007100000000000002,
+    "trades": 36,
+    "medianError": 0.0013887110283515858,
+    "within1": 1,
+    "within2": 1,
+    "bias": -0.00040365961933497285
+   },
+   "rawVault": {
+    "fee": 0.01,
+    "trades": 36,
+    "medianError": 0.04983077427157623,
+    "within1": 0,
+    "within2": 0,
+    "bias": -0.04959454874745428
+   }
+  },
+  {
+   "pool": "4w2cysotX6czaUGmmWg13hDpY4QEMG2CzeKYEQyK9Ama",
+   "name": "TROLL / SOL",
+   "reserveUsd": 1585888.5472,
+   "fittedOn": 80,
+   "fee": 0.002499999999999999,
+   "baseScale": 0.9964999999999995,
+   "unseen": {
+    "fee": 0.002499999999999999,
+    "trades": 60,
+    "medianError": 0.00005582075611709758,
+    "within1": 1,
+    "within2": 1,
+    "bias": 0.00005009899867380874
+   },
+   "rawVault": {
+    "fee": 0.01,
+    "trades": 60,
+    "medianError": 0.0039817844792235935,
+    "within1": 0.55,
+    "within2": 1,
+    "bias": -0.003981784355940543
+   }
+  },
+  {
+   "pool": "DjbLtX1HRGZZrJgJ7CwTX6SN3D7tBLiytkGwomBUwTVB",
+   "name": "FIONA / SOL",
+   "reserveUsd": 63429.0111,
+   "fittedOn": 37,
+   "fee": 0.006300000000000002,
+   "baseScale": 0.9744999999999997,
+   "unseen": {
+    "fee": 0.006300000000000002,
+    "trades": 37,
+    "medianError": 0.0007656881285980077,
+    "within1": 0.918918918918919,
+    "within2": 0.9459459459459459,
+    "bias": -0.0005000039442909499
+   },
+   "rawVault": {
+    "fee": 0.01,
+    "trades": 37,
+    "medianError": 0.021990172381903372,
+    "within1": 0,
+    "within2": 0.05405405405405406,
+    "bias": 0.0210230812171206
+   }
+  },
+  {
+   "pool": "8ymFvPheU5TEyd7bqsDFJQKGVMrZUv4WnHPeTTNTBaSn",
+   "name": "Slingoor / SOL",
+   "reserveUsd": 45614.7332,
+   "fittedOn": 24,
+   "fee": 0.0023999999999999994,
+   "baseScale": 0.8719999999999996,
+   "unseen": {
+    "fee": 0.0023999999999999994,
+    "trades": 22,
+    "medianError": 0.07767923306552005,
+    "within1": 0,
+    "within2": 0.18181818181818182,
+    "bias": -0.015618271400723027
+   },
+   "rawVault": {
+    "fee": 0.01,
+    "trades": 22,
+    "medianError": 0.056588483275835766,
+    "within1": 0,
+    "within2": 0,
+    "bias": 0.043982411670015154
+   }
+  }
+ ]
+}
