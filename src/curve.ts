@@ -15,12 +15,14 @@ export function poolFromPrice(price: number, quoteReserve: number, fee: number):
 
 export const spot = (p: Pool) => p.quote / p.base;
 
+// Fees are charged on the quote side, as Pump AMM does: taken from what you pay on a buy, from what you
+// receive on a sell. The fee stays in the pool here; the part that leaves (protocol, creator) is small.
+
 /** Sell `amount` base into the pool. Returns quote received and the pool after. */
 export function sell(p: Pool, amount: number): { out: number; pool: Pool } {
-  const inAfterFee = amount * (1 - p.fee);
   const k = p.base * p.quote;
-  const base = p.base + inAfterFee;
-  const out = p.quote - k / base;
+  const gross = p.quote - k / (p.base + amount);
+  const out = gross * (1 - p.fee);
   return { out, pool: { base: p.base + amount, quote: p.quote - out, fee: p.fee } };
 }
 
