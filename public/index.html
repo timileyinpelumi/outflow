@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>exitq: what it costs to get back out</title>
-<meta name="description" content="Before you buy a fresh Solana token, see what it costs to get back out, and the biggest size you can still exit.">
+<title>exitq — Solana exit liquidity check</title>
+<meta name="description" content="Check real exit value, max size, and top-holder dump impact on any Solana pool before you buy.">
 <meta name="theme-color" content="#f2f3f5">
 <meta property="og:type" content="website">
-<meta property="og:title" content="exitq: what it costs to get back out">
-<meta property="og:description" content="Before you buy a fresh Solana token, see what it costs to get back out, and the biggest size you can still exit.">
+<meta property="og:title" content="exitq — Solana exit liquidity check">
+<meta property="og:description" content="Check real exit value, max size, and top-holder dump impact on any Solana pool before you buy.">
 <meta property="og:image" content="/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -19,32 +19,32 @@
 <header class="bar">
   <a class="mark" href="/" aria-label="exitq home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h9M4 19h9M4 5v14M13 12h8M17 8l4 4-4 4"/></svg>exitq</a>
   <nav class="nav">
-    <a href="/accuracy">Accuracy</a>
-    <button type="button" class="paper-open" id="paperOpen">Paper trades<span id="paperCount" class="count" hidden></span></button>
+    <a href="/accuracy">Backtest</a>
+    <button type="button" class="paper-open" id="paperOpen">Paper<span id="paperCount" class="count" hidden></span></button>
   </nav>
 </header>
 
 <main class="wrap">
   <section class="intro" id="intro">
-    <h1>What does it cost to get back out?</h1>
-    <p class="lede">Paste a Solana token and the size you want to buy. exitq reads the pool and the wallets ahead of you, and shows what selling would return.</p>
+    <h1>Know your exit before you buy.</h1>
+    <p class="lede">Check real exit value, max size, and top-holder dump impact on any Solana pool.</p>
   </section>
 
   <div class="ask-wrap">
     <form id="form" class="ask" autocomplete="off">
-      <label class="f f-addr"><span>Token, URL, or ticker</span>
-        <input id="address" name="address" required spellcheck="false" placeholder="Paste a mint, DexScreener / Pump.fun URL, or search ticker" aria-autocomplete="list" aria-controls="searchList"></label>
-      <label class="f f-size"><span>Your buy</span>
+      <label class="f f-addr"><span>Token</span>
+        <input id="address" name="address" required spellcheck="false" placeholder="Mint, pool, Pump.fun / DexScreener link, or ticker" aria-autocomplete="list" aria-controls="searchList"></label>
+      <label class="f f-size"><span>Size</span>
         <span class="unit"><input id="size" name="size" type="number" min="0.001" step="any" value="5" required inputmode="decimal"><b id="unit">SOL</b></span></label>
-      <label class="f f-limit"><span>Loss limit</span>
+      <label class="f f-limit"><span>Max loss</span>
         <select id="limit" name="limit"><option value="5">5%</option><option value="10" selected>10%</option><option value="20">20%</option><option value="30">30%</option></select></label>
-      <button class="go" type="submit" id="go">Check exit</button>
+      <button class="go" type="submit" id="go">Check</button>
     </form>
     <div id="searchList" class="suggest" role="listbox" hidden></div>
   </div>
 
   <div class="tries" id="tries">
-    <span id="triesLabel">Try a recent graduate</span>
+    <span id="triesLabel">Trending</span>
     <button type="button" class="try" data-t="5pw5jABqGauY2eM34yij1UxvX2r1HGtkqyWRuZF9pump">FEPE</button>
     <button type="button" class="try" data-t="9NrYqxtu8iunrtYABoKnYvqX3zxKziVrkBquCmm8pump">SQI</button>
   </div>
@@ -53,7 +53,7 @@
 </main>
 
 <footer class="foot wrap">
-  <p>Pool reserves, trades and token info from <a href="https://www.coingecko.com/en/api">CoinGecko</a>. Holder balances from Solana RPC. Swaps through <a href="https://jup.ag">Jupiter</a>.</p>
+  <p>Data: <a href="https://www.coingecko.com/en/api">CoinGecko</a> · Holders: Solana RPC · Swaps: <a href="https://jup.ag">Jupiter</a></p>
 </footer>
 
 <dialog id="paper" class="drawer" aria-labelledby="paperTitle">
@@ -64,7 +64,7 @@
       <button type="button" class="x" id="paperClose" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
   </div>
-  <p class="drawer-note">Each position compares what charts show against what selling into the pool returns now.</p>
+  <p class="drawer-note">Valued at real pool exit, not spot price.</p>
   <div class="paper-tabs" role="tablist">
     <button type="button" class="ptab on" data-tab="open" role="tab" aria-selected="true">Open <span id="openTabCount">0</span></button>
     <button type="button" class="ptab" data-tab="closed" role="tab" aria-selected="false">Closed <span id="closedTabCount">0</span></button>

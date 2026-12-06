@@ -27,11 +27,11 @@ async function withPreview(req: Request, url: URL, env: Env & { ASSETS?: Fetcher
   try {
     const d = await check(env, { address, spend, limit });
     const q = d.pool.quoteIsSol ? 'SOL' : (d.pool.name.split('/')[1] ?? 'USDC').trim();
-    const title = `${d.token.symbol}: ${fmt(spend)} ${q} in, ${fmt(d.entry.exitValue)} back | exitq`;
+    const title = `${d.token.symbol}: ${fmt(spend)} ${q} in → ${fmt(d.entry.exitValue)} ${q} exit | exitq`;
     const desc =
       d.mode === 'curve' && d.queue.scenarios[0] && d.maxSize != null
-        ? `Selling right away returns ${fmt(d.entry.exitValue)} ${q}. If the top 10 holders sell 10% first, ${fmt(d.queue.scenarios[0].back)} ${q}. Biggest buy within a ${Math.round(limit * 100)}% loss limit: ${fmt(d.maxSize)} ${q}.`
-        : `Live Jupiter quote on ${d.pool.dex}: ${fmt(spend)} ${q} in returns ${fmt(d.entry.exitValue)} ${q} selling right away.`;
+        ? `Instant exit: ${fmt(d.entry.exitValue)} ${q}. If top 10 dump 10%: ${fmt(d.queue.scenarios[0].back)} ${q}. Max size (${Math.round(limit * 100)}% cap): ${fmt(d.maxSize)} ${q}.`
+        : `Live Jupiter exit on ${d.pool.dex}: ${fmt(spend)} ${q} in → ${fmt(d.entry.exitValue)} ${q} out.`;
     const image = new URL('/og.png', url).toString();
     const set = (v: string) => ({ element: (el: Element) => { el.setAttribute('content', v); } });
     return new HTMLRewriter()

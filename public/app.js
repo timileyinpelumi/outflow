@@ -109,16 +109,16 @@ function staircase(d) {
   const isCurve = d.mode !== 'jupiter' && d.queue?.scenarios?.length === 3;
   const steps = isCurve
     ? [
-        { cls: 'pay', v: spend, cap: 'You pay' },
-        { v: e.exitValue, cap: 'Sell now' },
-        { v: d.queue.scenarios[0].back, cap: 'Top 10 sell 10%' },
-        { v: d.queue.scenarios[1].back, cap: 'Top 10 sell 25%' },
-        { v: d.queue.scenarios[2].back, cap: 'Top 10 sell all' },
+        { cls: 'pay', v: spend, cap: 'Entry' },
+        { v: e.exitValue, cap: 'Exit now' },
+        { v: d.queue.scenarios[0].back, cap: 'Top 10 -10%' },
+        { v: d.queue.scenarios[1].back, cap: 'Top 10 -25%' },
+        { v: d.queue.scenarios[2].back, cap: 'Top 10 dump' },
       ]
     : [
-        { cls: 'pay', v: spend, cap: 'You pay' },
-        { v: e.chartValue, cap: 'Chart shows' },
-        { v: e.exitValue, cap: 'Jupiter exit now' },
+        { cls: 'pay', v: spend, cap: 'Entry' },
+        { v: e.chartValue, cap: 'Spot value' },
+        { v: e.exitValue, cap: 'Jupiter exit' },
       ];
   const ref = Math.max(spend, ...steps.map((s) => s.v));
   const stairs = steps
@@ -176,20 +176,20 @@ function renderQueueRows(d) {
     .join('');
   const burnedNote =
     d.queue.burnedExcluded > 0
-      ? `<p class="note">Excluded ${compact(d.queue.burnedExcluded)} ${esc(d.token.symbol)} sitting in burn addresses from the queue.</p>`
+      ? `<p class="note">Excluded ${compact(d.queue.burnedExcluded)} burned ${esc(d.token.symbol)}.</p>`
       : '';
   const lead = d.queue.holders[0]?.soloBack != null
-    ? `#1 alone cuts your ${amt(d.input.spend)} ${q} to ${amt(d.queue.holders[0].soloBack)} ${q}`
-    : `${holders.length} largest wallets excluding the pool`;
+    ? `#1 alone drops your exit to ${amt(d.queue.holders[0].soloBack)} ${q}`
+    : `${holders.length} largest wallets (pool excluded)`;
   return `
   <details class="queue-box" id="queueBox">
     <summary>
-      <span>Inspect the ${holders.length} wallets ahead of you <small>· ${lead}</small></span>
+      <span>Top ${holders.length} wallets <small>· ${lead}</small></span>
       <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
     </summary>
     <div class="queue-body">
       <table class="q-table">
-        <thead><tr><th>#</th><th>Wallet</th><th class="r">Tokens</th><th class="r">vs Pool</th><th class="r">If they exit first</th><th class="r">Impact</th></tr></thead>
+        <thead><tr><th>#</th><th>Wallet</th><th class="r">Balance</th><th class="r">vs Pool</th><th class="r">If they dump</th><th class="r">Drop</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
       ${burnedNote}
@@ -211,9 +211,9 @@ function renderTopTraders(d) {
     .join('');
   return `
   <section class="traders">
-    <h3>Who you are trading against <small>top traders realised PnL</small></h3>
+    <h3>Top traders <small>realized PnL</small></h3>
     <table class="q-table">
-      <thead><tr><th>Wallet</th><th class="r">Bought</th><th class="r">Sold</th><th class="r">Realised PnL</th></tr></thead>
+      <thead><tr><th>Wallet</th><th class="r">Bought</th><th class="r">Sold</th><th class="r">Realized PnL</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
   </section>`;
@@ -227,15 +227,15 @@ function buildStoryBody(d) {
   const s10 = isCurve ? d.queue.scenarios[0] : null;
   const { steps, stairs } = staircase(d);
   const outcomesHtml = isCurve
-    ? `<div class="outcome"><div class="num">${amt(e.exitValue)}<small>${q}</small></div><p>if you sell right away</p></div>
-       <div class="outcome"><div class="num lost">${amt(s10.back)}<small>${q}</small></div><p>if the top 10 holders sell 10% first</p></div>`
-    : `<div class="outcome"><div class="num">${amt(e.exitValue)}<small>${q}</small></div><p>live Jupiter exit right now</p></div>
-       <div class="outcome"><div class="num ${e.roundTripLoss > d.input.limit ? 'lost' : ''}">${pct(e.roundTripLoss, 1)}</div><p>round-trip cost at this size</p></div>`;
+    ? `<div class="outcome"><div class="num">${amt(e.exitValue)}<small>${q}</small></div><p>Instant exit</p></div>
+       <div class="outcome"><div class="num lost">${amt(s10.back)}<small>${q}</small></div><p>If top 10 dump 10%</p></div>`
+    : `<div class="outcome"><div class="num">${amt(e.exitValue)}<small>${q}</small></div><p>Live Jupiter exit</p></div>
+       <div class="outcome"><div class="num ${e.roundTripLoss > d.input.limit ? 'lost' : ''}">${pct(e.roundTripLoss, 1)}</div><p>Round-trip cost</p></div>`;
   return `
-    <p class="story-lead">Your <b>${amt(spend)} ${q}</b> buy comes back as</p>
+    <p class="story-lead"><b>${amt(spend)} ${q}</b> in</p>
     <div class="outcomes">${outcomesHtml}</div>
-    <div class="stairs ${isCurve ? '' : 'jup-mode'}" role="img" aria-label="What ${amt(spend)} ${q} returns: ${steps.map((s) => `${s.cap} ${amt(s.v)}`).join(', ')}">${stairs}</div>
-    <div class="legend"><span><i></i>Comes back</span><span><i class="l"></i>Lost against what you paid</span></div>`;
+    <div class="stairs ${isCurve ? '' : 'jup-mode'}" role="img" aria-label="Exit for ${amt(spend)} ${q}: ${steps.map((s) => `${s.cap} ${amt(s.v)}`).join(', ')}">${stairs}</div>
+    <div class="legend"><span><i></i>Real exit</span><span><i class="l"></i>Lost</span></div>`;
 }
 
 function buildDecideBody(d) {
@@ -249,35 +249,35 @@ function buildDecideBody(d) {
   const buyAmt = isCurve && d.maxSize != null ? Math.min(spend, d.maxSize) : spend;
   const shaky = isCurve && (!d.model.fitted || d.model.trades < 30 || d.model.medianError > 0.02);
   const shakyMsg = !d.model.fitted
-    ? 'Too few recent trades to fit this pool. Treat these figures as rough.'
+    ? 'Too few trades to fit this pool — rough estimate.'
     : d.model.medianError > 0.02
-      ? `This pool's recent trades fit the model loosely (median error ${pct(d.model.medianError, 1)}). Treat these figures as rough.`
-      : `Fitted on only ${d.model.trades} recent trades. Treat these figures as rough.`;
+      ? `Loose pool fit (${pct(d.model.medianError, 1)} median err) — rough estimate.`
+      : `Only ${d.model.trades} recent trades — rough estimate.`;
 
   const decideTop = isCurve
-    ? `<p class="k">Biggest buy within your ${lim} loss limit</p>
+    ? `<p class="k">Max size (${lim} cap)</p>
        <div class="max" data-max>${amt(d.maxSize)}<small>${q}</small></div>
-       <p class="why">Past this size, the price you pay or the gap between the chart and a sale goes over ${lim}.</p>
+       <p class="why">Past this, entry slippage or the spot-vs-exit gap crosses ${lim}.</p>
        ${shaky ? `<p class="flag">${shakyMsg}</p>` : ''}
        ${
          maxZero
-           ? `<p class="flag">Pool fees alone exceed your ${lim} limit. Raise your loss limit to buy.</p>`
+           ? `<p class="flag">Pool fees exceed your ${lim} cap. Raise max loss to trade.</p>`
            : over
-             ? `<p class="flag">${amt(spend)} ${q} is over your limit. The buy below is capped at ${amt(buyAmt)} ${q}.</p>`
-             : `<p class="flag ok">${amt(spend)} ${q} is within your limit.</p>`
+             ? `<p class="flag">Over ${lim} cap — swap capped to ${amt(buyAmt)} ${q}.</p>`
+             : `<p class="flag ok">Within ${lim} cap.</p>`
        }`
     : `<p class="k">Concentrated liquidity</p>
        <div class="max">${esc(dexName(d.pool.dex))}</div>
-       <p class="why">Concentrated-liquidity pools do not follow a constant-product curve. Exit figures on the left are live Jupiter quotes at ${amt(spend)} ${q}.</p>
-       <p class="flag neutral">Round-trip loss right now: ${pct(e.roundTripLoss, 1)}.</p>`;
+       <p class="why">${esc(dexName(d.pool.dex))} doesn't use a flat x·y=k curve. Exit figures are live Jupiter quotes at ${amt(spend)} ${q}.</p>
+       <p class="flag neutral">Round-trip cost: ${pct(e.roundTripLoss, 1)}</p>`;
 
   return `${decideTop}
     <div class="btns">
-      <button type="button" class="btn" id="buy" ${maxZero ? 'disabled' : ''}>${maxZero ? 'Over fee limit' : `Buy ${amt(buyAmt)} ${q} with Jupiter`}</button>
+      <button type="button" class="btn" id="buy" ${maxZero ? 'disabled' : ''}>${maxZero ? 'Over fee cap' : `Buy ${amt(buyAmt)} ${q} on Jupiter`}</button>
       <button type="button" class="btn quiet" id="paperAdd" ${maxZero ? 'disabled' : ''}>Paper trade ${amt(buyAmt)} ${q}</button>
       <div class="share-row">
         <button type="button" class="share" id="share">Copy link</button>
-        <button type="button" class="share" id="saveCard">Save card PNG</button>
+        <button type="button" class="share" id="saveCard">Save PNG</button>
       </div>
     </div>`;
 }
@@ -286,11 +286,11 @@ function buildPositionRows(d) {
   const q = unitOf(d);
   const e = d.entry;
   return `
-    <div><dt>You receive</dt><dd>${compact(e.tokens)} ${esc(d.token.symbol)}</dd></div>
-    <div><dt>Average price above what you saw</dt><dd>${pct(e.entryImpact)}</dd></div>
-    <div><dt>The chart then shows</dt><dd>${amt(e.chartValue)} ${q}</dd></div>
-    <div><dt>A sale returns</dt><dd>${amt(e.exitValue)} ${q}</dd></div>
-    <div><dt>Chart above a sale by</dt><dd>${pct(e.chartGap)}</dd></div>`;
+    <div><dt>Tokens out</dt><dd>${compact(e.tokens)} ${esc(d.token.symbol)}</dd></div>
+    <div><dt>Price impact</dt><dd>${pct(e.entryImpact)}</dd></div>
+    <div><dt>Spot value</dt><dd>${amt(e.chartValue)} ${q}</dd></div>
+    <div><dt>Real exit</dt><dd>${amt(e.exitValue)} ${q}</dd></div>
+    <div><dt>Spot vs exit</dt><dd>${pct(e.chartGap)}</dd></div>`;
 }
 
 function buildPresetsHtml(d) {
@@ -315,38 +315,38 @@ function render(d, animate = true) {
   const pool = hl
     ? `${spark(hl.series)}
       <dl class="rows">
-        <div><dt>${q} in the pool</dt><dd>${amt(hl.quoteNow)} <span class="${hl.quoteChange < -0.02 ? 'bad' : hl.quoteChange > 0.02 ? 'good' : ''}">${signed(hl.quoteChange)}</span></dd></div>
-        <div><dt>Volume that was selling</dt><dd>${pct(hl.sellShare, 0)}</dd></div>
-        <div><dt>Volume from the 3 busiest wallets</dt><dd class="${hl.topWalletsShare > 0.5 ? 'bad' : ''}">${pct(hl.topWalletsShare, 0)}</dd></div>
+        <div><dt>Pool ${q}</dt><dd>${amt(hl.quoteNow)} <span class="${hl.quoteChange < -0.02 ? 'bad' : hl.quoteChange > 0.02 ? 'good' : ''}">${signed(hl.quoteChange)}</span></dd></div>
+        <div><dt>Sell volume</dt><dd>${pct(hl.sellShare, 0)}</dd></div>
+        <div><dt>Top 3 wallets vol</dt><dd class="${hl.topWalletsShare > 0.5 ? 'bad' : ''}">${pct(hl.topWalletsShare, 0)}</dd></div>
         <div><dt>Liquidity</dt><dd>${usd(d.pool.reserveUsd)}</dd></div>
         <div><dt>24h volume</dt><dd>${usd(d.pool.vol24Usd)}</dd></div>
-        <div><dt>Liquidity locked or burned</dt><dd>${Number.isFinite(d.pool.lockedPct) ? pct(d.pool.lockedPct / 100, 0) : '–'}</dd></div>
+        <div><dt>LP locked</dt><dd>${Number.isFinite(d.pool.lockedPct) ? pct(d.pool.lockedPct / 100, 0) : '–'}</dd></div>
       </dl>`
-    : `<dl class="rows"><div><dt>Liquidity</dt><dd>${usd(d.pool.reserveUsd)}</dd></div><div><dt>24h volume</dt><dd>${usd(d.pool.vol24Usd)}</dd></div></dl><p class="note">Too few recent trades to show a trend.</p>`;
+    : `<dl class="rows"><div><dt>Liquidity</dt><dd>${usd(d.pool.reserveUsd)}</dd></div><div><dt>24h volume</dt><dd>${usd(d.pool.vol24Usd)}</dd></div></dl><p class="note">Not enough recent trades for a trend.</p>`;
 
   const holdersNote = d.queue.exact
-    ? `The ${d.queue.holdersCounted} largest wallets, leaving out the pool${d.queue.burnedExcluded > 0 ? ' and burn sinks' : ''}, hold ${compact(d.queue.top10Amount)} ${esc(d.token.symbol)}, ${d.queue.top10VsPool.toFixed(1)}× what the pool holds.`
-    : `Estimated from CoinGecko's top-10 share of supply; the wallet list could not be read.`;
+    ? `Top ${d.queue.holdersCounted} wallets hold ${compact(d.queue.top10Amount)} ${esc(d.token.symbol)} (${d.queue.top10VsPool.toFixed(1)}× pool).`
+    : `Estimated from CoinGecko top-10 share (RPC unavailable).`;
 
   const jup = d.jupiter?.diff;
-  const auth = (v, yes) => (v === 'no' ? 'Renounced' : `<span class="bad">${yes}</span>`);
+  const auth = (v, yes) => (v === 'no' ? 'Revoked' : `<span class="bad">${yes}</span>`);
 
   const sliderMax = sliderMaxFor(d);
   const sizerHtml = isCurve
-    ? `<div class="sizer" aria-label="Adjust buy size live">
-        <span class="sizer-label">Try size</span>
+    ? `<div class="sizer" aria-label="Adjust buy size">
+        <span class="sizer-label">Size</span>
         <div class="presets" id="presetsBox">${buildPresetsHtml(d)}</div>
         <input type="range" id="sizeSlider" class="slider" min="0.5" max="${sliderMax}" step="${sliderMax > 100 ? 1 : 0.5}" value="${Math.min(sliderMax, spend)}" aria-label="Buy size in ${q}">
       </div>`
     : '';
 
   const proofHtml = isCurve
-    ? `<span>Screens show ${price(d.price.shown)} ${q}; the pool pays ${price(d.price.pool)} ${q}.</span>
-       ${d.model.fitted ? `<span>Fitted to this pool's last <b>${d.model.trades}</b> trades, median error <b>${pct(d.model.medianError, 2)}</b>.</span>` : `<span>Too few recent trades to fit this pool; using a 1% fee.</span>`}
-       ${Number.isFinite(jup) ? `<span>Jupiter quotes the same sale within <b>${pct(Math.abs(jup), 2)}</b>.</span>` : ''}
-       <a href="/accuracy">How accurate is this?</a>`
-    : `<span>Priced live with Jupiter buy and sell quotes for ${amt(spend)} ${q} on ${esc(dexName(d.pool.dex))}.</span>
-       <a href="/accuracy">Constant-product accuracy</a>`;
+    ? `<span>Spot ${price(d.price.shown)} · Pool ${price(d.price.pool)} ${q}</span>
+       ${d.model.fitted ? `<span>Fit: <b>${d.model.trades}</b> trades (<b>${pct(d.model.medianError, 2)}</b> err)</span>` : `<span>Default 1% fee (low trade count)</span>`}
+       ${Number.isFinite(jup) ? `<span>Jupiter diff: <b>${pct(Math.abs(jup), 2)}</b></span>` : ''}
+       <a href="/accuracy">Backtest</a>`
+    : `<span>Live Jupiter quote (${amt(spend)} ${q}, ${esc(dexName(d.pool.dex))})</span>
+       <a href="/accuracy">Backtest</a>`;
 
   const wasOpen = Boolean($('#queueBox')?.open);
 
@@ -370,22 +370,22 @@ function render(d, animate = true) {
 
   <div class="details">
     <section>
-      <h3>Your position</h3>
+      <h3>Position</h3>
       <dl class="rows" id="posRows">${buildPositionRows(d)}</dl>
       <p class="note">${holdersNote}</p>
     </section>
     <section>
-      <h3>Pool${hl ? `<small>last ${hl.windowMinutes} min</small>` : ''}</h3>
+      <h3>Pool${hl ? `<small>${hl.windowMinutes}m</small>` : ''}</h3>
       ${pool}
     </section>
     <section>
       <h3>Token</h3>
       <dl class="rows">
-        <div><dt>Mint authority</dt><dd>${auth(d.facts.mintAuthority, 'Can mint more')}</dd></div>
-        <div><dt>Freeze authority</dt><dd>${auth(d.facts.freezeAuthority, 'Can freeze wallets')}</dd></div>
+        <div><dt>Mint auth</dt><dd>${auth(d.facts.mintAuthority, 'Enabled')}</dd></div>
+        <div><dt>Freeze auth</dt><dd>${auth(d.facts.freezeAuthority, 'Enabled')}</dd></div>
         <div><dt>Holders</dt><dd>${d.facts.holderCount?.toLocaleString('en-US') ?? '–'}</dd></div>
-        <div><dt>Top 10 hold</dt><dd>${pct(d.facts.top10Pct / 100)}</dd></div>
-        <div><dt>Developer holds</dt><dd>${pct(d.facts.developerPct / 100)}</dd></div>
+        <div><dt>Top 10</dt><dd>${pct(d.facts.top10Pct / 100)}</dd></div>
+        <div><dt>Dev</dt><dd>${pct(d.facts.developerPct / 100)}</dd></div>
         <div><dt>Graduated</dt><dd>${d.facts.graduatedAt ? age(d.facts.graduatedAt) + ' ago' : '–'}</dd></div>
       </dl>
     </section>
@@ -401,7 +401,7 @@ function render(d, animate = true) {
     void result.offsetWidth;
     $('#storyBody', result).classList.add('grow');
   }
-  document.title = `${d.token.symbol}: ${amt(spend)} ${q} in, ${amt(e.exitValue)} back | exitq`;
+  document.title = `${d.token.symbol}: ${amt(spend)} ${q} → ${amt(e.exitValue)} ${q} | exitq`;
 }
 
 /** Update curve-mode UI locally in 0ms without tearing down the range slider mid-drag. */
@@ -442,7 +442,7 @@ function applyLocalChange(newSpend, newLimitPct, fromSlider = false) {
       sl.value = String(Math.min(max, spend));
     }
     const q = unitOf(next);
-    document.title = `${next.token.symbol}: ${amt(spend)} ${q} in, ${amt(next.entry.exitValue)} back | exitq`;
+    document.title = `${next.token.symbol}: ${amt(spend)} ${q} → ${amt(next.entry.exitValue)} ${q} | exitq`;
   } else {
     render(next, false);
   }
@@ -460,23 +460,23 @@ async function sample() {
     <article class="sheet sample">
       <header class="who">
         ${d.token.image ? `<img src="${esc(d.token.image)}" alt="" width="40" height="40" referrerpolicy="no-referrer">` : '<img alt="">'}
-        <div><h2>${esc(d.token.name)}<span>${esc(d.token.symbol)}</span></h2><p>A ${amt(d.input.spend)} ${q} check from ${when}</p></div>
-        <button type="button" class="btn quiet run-live" data-t="${esc(d.token.mint)}">Check it now</button>
+        <div><h2>${esc(d.token.name)}<span>${esc(d.token.symbol)}</span></h2><p>${amt(d.input.spend)} ${q} snapshot · ${when}</p></div>
+        <button type="button" class="btn quiet run-live" data-t="${esc(d.token.mint)}">Run live</button>
       </header>
       <div class="main">
         <div class="story">
-          <p class="story-lead">A <b>${amt(d.input.spend)} ${q}</b> buy came back as</p>
+          <p class="story-lead"><b>${amt(d.input.spend)} ${q}</b> in</p>
           <div class="outcomes">
-            <div class="outcome"><div class="num">${amt(d.entry.exitValue)}<small>${q}</small></div><p>selling right away</p></div>
-            <div class="outcome"><div class="num lost">${amt(d.queue.scenarios[0].back)}<small>${q}</small></div><p>if the top 10 holders sold 10% first</p></div>
+            <div class="outcome"><div class="num">${amt(d.entry.exitValue)}<small>${q}</small></div><p>Instant exit</p></div>
+            <div class="outcome"><div class="num lost">${amt(d.queue.scenarios[0].back)}<small>${q}</small></div><p>If top 10 dump 10%</p></div>
           </div>
           <div class="stairs" role="img" aria-label="${steps.map((s) => `${s.cap} ${amt(s.v)}`).join(', ')}">${stairs}</div>
-          <div class="legend"><span><i></i>Comes back</span><span><i class="l"></i>Lost against what you paid</span></div>
+          <div class="legend"><span><i></i>Real exit</span><span><i class="l"></i>Lost</span></div>
         </div>
         <aside class="decide">
-          <p class="k">Biggest buy within a ${pct(d.input.limit, 0)} loss limit</p>
+          <p class="k">Max size (${pct(d.input.limit, 0)} cap)</p>
           <div class="max">${amt(d.maxSize)}<small>${q}</small></div>
-          <p class="why">Past this size, the price you pay or the gap between the chart and a sale goes over ${pct(d.input.limit, 0)}.</p>
+          <p class="why">Past this, entry slippage or the spot-vs-exit gap crosses ${pct(d.input.limit, 0)}.</p>
         </aside>
       </div>
     </article>`;
@@ -499,21 +499,21 @@ async function loadTrending() {
           `<button type="button" class="try" data-t="${esc(p.mint)}">${esc(p.symbol)} <small>${usd(p.reserveUsd)}</small></button>`,
       )
       .join('');
-    tries.innerHTML = `<span id="triesLabel">Trending now</span>${pills}`;
+    tries.innerHTML = `<span id="triesLabel">Trending</span>${pills}`;
   } catch {
     /* keep static fallback chips */
   }
 }
 
 function waiting() {
-  result.innerHTML = `<div class="sheet wait"><p>Reading the pool and the wallets ahead of you…</p><div class="shimmer s1"></div><div class="shimmer s2"></div><div class="shimmer s3"></div></div>`;
+  result.innerHTML = `<div class="sheet wait"><p>Loading pool &amp; holders…</p><div class="shimmer s1"></div><div class="shimmer s2"></div><div class="shimmer s3"></div></div>`;
 }
 
 const hints = {
-  400: 'Paste a Solana mint/pool address, a Pump.fun or DexScreener URL, or pick a token from search.',
-  404: 'If it launched in the last few minutes, check again shortly.',
-  422: 'That pool has no active route right now. Try a graduated token.',
-  429: 'Too many checks at once. Wait a minute and check again.',
+  400: 'Paste a mint/pool address, a Pump.fun or DexScreener link, or search by ticker.',
+  404: 'Not indexed yet — try again in a minute if it just launched.',
+  422: 'No active route on this pool.',
+  429: 'Rate limited — try again in a minute.',
 };
 function failed(title, hint) {
   result.innerHTML = `<div class="sheet err"><h2>${esc(title)}</h2><p>${esc(hint)}</p></div>`;
@@ -749,8 +749,8 @@ async function paperShow() {
   if (!xs.length) {
     list.innerHTML =
       paperTab === 'open'
-        ? `<p class="empty-paper">No open paper trades. Check a token and choose Paper trade to track chart value vs what selling into the pool actually returns.</p>`
-        : `<p class="empty-paper">No closed paper trades yet.</p>`;
+        ? `<p class="empty-paper">No open positions. Click Paper trade on any check to track real exit PnL.</p>`
+        : `<p class="empty-paper">No closed positions.</p>`;
     return;
   }
 
@@ -779,7 +779,7 @@ async function paperShow() {
       <div class="c" data-c></div>
       <div class="chart-cmp" data-cmp></div>
       <div class="acts">
-        <button type="button" class="cl" data-cl="${p.id}" hidden>Close at exit</button>
+        <button type="button" class="cl" data-cl="${p.id}" hidden>Close</button>
         <button type="button" class="rm" data-rm="${p.id}">Remove</button>
       </div>
     </div>`,
@@ -801,7 +801,7 @@ async function paperShow() {
       c.className = 'c ' + (chg >= 0 ? 'up' : 'down');
       if (Number.isFinite(d.chartValue)) {
         const chartChg = d.chartValue / p.spend - 1;
-        $('[data-cmp]', row).textContent = `Chart says ${amt(d.chartValue)} ${p.unit} (${signed(chartChg)}) · real exit ${amt(d.back)} ${p.unit}`;
+        $('[data-cmp]', row).textContent = `Spot ${amt(d.chartValue)} ${p.unit} (${signed(chartChg)}) · Real exit ${amt(d.back)} ${p.unit}`;
       }
       const closeBtn = $('[data-cl]', row);
       if (closeBtn) closeBtn.hidden = false;

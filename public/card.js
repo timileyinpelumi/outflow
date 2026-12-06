@@ -81,8 +81,8 @@ export async function renderCardPng(d, helpers) {
 
   // Left: lead + big outcomes
   ctx.fillStyle = '#586176';
-  ctx.font = font(400, 19);
-  ctx.fillText(`Your ${amt(spend)} ${q} buy comes back as`, 80, 192);
+  ctx.font = font(500, 19);
+  ctx.fillText(`${amt(spend)} ${q} in`, 80, 192);
 
   ctx.fillStyle = '#121828';
   ctx.font = font(500, 62);
@@ -93,7 +93,7 @@ export async function renderCardPng(d, helpers) {
   ctx.font = font(500, 24);
   ctx.fillText(q, 80 + sellW + 8, 258);
   ctx.font = font(400, 16);
-  ctx.fillText('if you sell right away', 80, 286);
+  ctx.fillText('Instant exit', 80, 286);
 
   if (isCurve) {
     const s10 = d.queue.scenarios[0];
@@ -106,28 +106,28 @@ export async function renderCardPng(d, helpers) {
     ctx.font = font(500, 24);
     ctx.fillText(q, 390 + qW + 8, 258);
     ctx.font = font(400, 16);
-    ctx.fillText('if the top 10 holders sell 10% first', 390, 286);
+    ctx.fillText('If top 10 dump 10%', 390, 286);
   } else {
     ctx.fillStyle = '#586176';
     ctx.font = font(500, 52);
     ctx.fillText(pct(e.entryImpact, 1), 390, 256);
     ctx.font = font(400, 16);
-    ctx.fillText('price impact above shown price', 390, 286);
+    ctx.fillText('Price impact', 390, 286);
   }
 
   // Staircase bars
   const steps = isCurve
     ? [
-        { pay: true, v: spend, cap: 'You pay', sub: usd(spend * d.pool.quoteUsd) },
-        { v: e.exitValue, cap: 'Sell now' },
-        { v: d.queue.scenarios[0].back, cap: 'Top 10 sell 10%' },
-        { v: d.queue.scenarios[1].back, cap: 'Top 10 sell 25%' },
-        { v: d.queue.scenarios[2].back, cap: 'Top 10 sell all' },
+        { pay: true, v: spend, cap: 'Entry', sub: usd(spend * d.pool.quoteUsd) },
+        { v: e.exitValue, cap: 'Exit now' },
+        { v: d.queue.scenarios[0].back, cap: 'Top 10 -10%' },
+        { v: d.queue.scenarios[1].back, cap: 'Top 10 -25%' },
+        { v: d.queue.scenarios[2].back, cap: 'Top 10 dump' },
       ]
     : [
-        { pay: true, v: spend, cap: 'You pay', sub: usd(spend * d.pool.quoteUsd) },
-        { v: e.chartValue, cap: 'Chart shows' },
-        { v: e.exitValue, cap: 'Jupiter exit now' },
+        { pay: true, v: spend, cap: 'Entry', sub: usd(spend * d.pool.quoteUsd) },
+        { v: e.chartValue, cap: 'Spot value' },
+        { v: e.exitValue, cap: 'Jupiter exit' },
       ];
 
   const barBaseY = 486;
@@ -171,25 +171,24 @@ export async function renderCardPng(d, helpers) {
   ctx.fillStyle = '#586176';
   ctx.font = font(400, 17);
   if (isCurve && d.maxSize != null) {
-    ctx.fillText(`Biggest buy within`, rx, 192);
-    ctx.fillText(`your ${pct(d.input.limit, 0)} loss limit`, rx, 214);
+    ctx.fillText(`Max size (${pct(d.input.limit, 0)} cap)`, rx, 196);
     ctx.fillStyle = '#121828';
     ctx.font = font(500, 50);
     const mStr = amt(d.maxSize);
-    ctx.fillText(mStr, rx, 276);
+    ctx.fillText(mStr, rx, 264);
     const mW = ctx.measureText(mStr).width;
     ctx.fillStyle = '#586176';
     ctx.font = font(500, 22);
-    ctx.fillText(q, rx + mW + 8, 274);
+    ctx.fillText(q, rx + mW + 8, 262);
 
     const over = spend > d.maxSize;
     ctx.fillStyle = over ? '#f8e7e3' : '#e2f1ec';
-    roundRect(ctx, rx, 304, 288, 62, 10);
+    roundRect(ctx, rx, 294, 288, 62, 10);
     ctx.fill();
     ctx.fillStyle = over ? '#8e2a1a' : '#0b5f4c';
     ctx.font = font(500, 16);
-    ctx.fillText(over ? `${amt(spend)} ${q} is over your limit.` : `${amt(spend)} ${q} is within your limit.`, rx + 16, 331);
-    ctx.fillText(over ? `Capped at ${amt(d.maxSize)} ${q}.` : `Top 10 hold ${d.queue.top10VsPool.toFixed(1)}× the pool.`, rx + 16, 353);
+    ctx.fillText(over ? `Over ${pct(d.input.limit, 0)} cap.` : `Within ${pct(d.input.limit, 0)} cap.`, rx + 16, 321);
+    ctx.fillText(over ? `Capped to ${amt(d.maxSize)} ${q}.` : `Top 10 hold ${d.queue.top10VsPool.toFixed(1)}× pool.`, rx + 16, 343);
   } else {
     ctx.fillText('Concentrated liquidity', rx, 192);
     ctx.fillStyle = '#121828';
@@ -204,14 +203,14 @@ export async function renderCardPng(d, helpers) {
   // Right column bottom stats
   ctx.fillStyle = '#586176';
   ctx.font = font(400, 15);
-  const mintStatus = d.facts.mintAuthority === 'no' ? 'Renounced' : 'Active';
-  const freezeStatus = d.facts.freezeAuthority === 'no' ? 'Renounced' : 'Active';
+  const mintStatus = d.facts.mintAuthority === 'no' ? 'Revoked' : 'Enabled';
+  const freezeStatus = d.facts.freezeAuthority === 'no' ? 'Revoked' : 'Enabled';
   ctx.fillText(`Mint: ${mintStatus} · Freeze: ${freezeStatus}`, rx, 424);
   if (Number.isFinite(d.facts.top10Pct)) {
-    ctx.fillText(`Top 10 hold ${pct(d.facts.top10Pct / 100, 1)} · Dev ${pct(d.facts.developerPct / 100, 1)}`, rx, 450);
+    ctx.fillText(`Top 10: ${pct(d.facts.top10Pct / 100, 1)} · Dev: ${pct(d.facts.developerPct / 100, 1)}`, rx, 450);
   }
   if (d.model?.fitted) {
-    ctx.fillText(`Fitted on ${d.model.trades} trades (${pct(d.model.medianError, 2)} err)`, rx, 476);
+    ctx.fillText(`Fit: ${d.model.trades} trades (${pct(d.model.medianError, 2)} err)`, rx, 476);
   }
 
   // Footer strip
@@ -223,11 +222,11 @@ export async function renderCardPng(d, helpers) {
 
   ctx.fillStyle = '#8a91a1';
   ctx.font = font(400, 15);
-  ctx.fillText('Data from CoinGecko · Holder balances from Solana RPC · Swaps via Jupiter', 80, H - 56);
+  ctx.fillText('Data: CoinGecko · Holders: Solana RPC · Swaps: Jupiter', 80, H - 56);
   ctx.textAlign = 'right';
   ctx.fillStyle = '#586176';
   ctx.font = font(600, 15);
-  ctx.fillText('exitq — what it costs to get back out', W - 80, H - 56);
+  ctx.fillText('exitq', W - 80, H - 56);
 
   return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/png'));
 }
