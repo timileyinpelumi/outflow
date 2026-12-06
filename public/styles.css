@@ -411,6 +411,18 @@ body.idle .result { margin-top: 3.2rem; }
 .wait .s2 { height: 3rem; width: 70%; margin-bottom: 1.6rem; }
 .wait .s3 { height: 10rem; }
 .wait p { margin: 0 0 1.4rem; color: var(--slate); }
+.skel-av { width: 2.5rem; height: 2.5rem; border-radius: 50%; flex: none; }
+.skel-title { height: 1.15rem; width: 11rem; margin-bottom: 0.4rem; }
+.skel-sub { height: 0.85rem; width: 8rem; }
+.skel-btn { height: 2.4rem; width: 5.5rem; margin-left: auto; border-radius: 10px; }
+.skel-lead { height: 1rem; width: 7rem; margin-bottom: 1.2rem; }
+.skel-nums { display: flex; gap: 3rem; margin-bottom: 2rem; }
+.skel-num { height: 3.1rem; width: 9.5rem; }
+.skel-bars { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end; gap: 1rem; height: 10rem; }
+.skel-bars i { display: block; width: min(100%, 4.25rem); border-radius: 8px; }
+.skel-max-k { height: 0.9rem; width: 8rem; }
+.skel-max-v { height: 2.4rem; width: 9rem; }
+.skel-max-p { height: 2.4rem; width: 100%; }
 .sheet.err { padding: 1.6rem 1.75rem; }
 .sheet.err h2 { margin: 0 0 0.35rem; font-size: 1.1rem; font-weight: 650; }
 .sheet.err p { margin: 0; color: var(--slate); }

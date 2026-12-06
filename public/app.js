@@ -563,11 +563,41 @@ function applyLocalChange(newSpend, newLimitPct, fromSlider = false) {
   return true;
 }
 
+function sampleSkeleton() {
+  return `
+  <article class="sheet sample" aria-busy="true" aria-label="Loading trending preview">
+    <header class="who">
+      <div class="shimmer skel-av"></div>
+      <div><div class="shimmer skel-title"></div><div class="shimmer skel-sub"></div></div>
+      <div class="shimmer skel-btn"></div>
+    </header>
+    <div class="main">
+      <div class="story">
+        <div class="shimmer skel-lead"></div>
+        <div class="skel-nums"><div class="shimmer skel-num"></div><div class="shimmer skel-num"></div></div>
+        <div class="skel-bars">
+          <i class="shimmer" style="height:100%"></i>
+          <i class="shimmer" style="height:95%"></i>
+          <i class="shimmer" style="height:55%"></i>
+          <i class="shimmer" style="height:28%"></i>
+          <i class="shimmer" style="height:10%"></i>
+        </div>
+      </div>
+      <aside class="decide">
+        <div class="shimmer skel-max-k"></div>
+        <div class="shimmer skel-max-v"></div>
+        <div class="shimmer skel-max-p"></div>
+      </aside>
+    </div>
+  </article>`;
+}
+
 async function sample() {
+  if (document.body.classList.contains('idle')) result.innerHTML = sampleSkeleton();
   try {
     let d = null;
     try {
-      const r = await fetch('/api/featured');
+      const r = await fetch('/api/featured', { signal: AbortSignal.timeout(8000) });
       if (r.ok) d = await r.json();
     } catch {
       /* fall back to static snapshot */
@@ -604,7 +634,7 @@ async function sample() {
     </article>`;
     $('.stairs', result).parentElement.classList.add('grow');
   } catch {
-    /* landing works without sample */
+    if (document.body.classList.contains('idle')) result.innerHTML = '';
   }
 }
 
