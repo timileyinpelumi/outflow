@@ -1,6 +1,11 @@
-name = "exitq"
+name = "outflow"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
+workers_dev = true
+
+routes = [
+  { pattern = "outflow.keelr.xyz/*", zone_name = "keelr.xyz" },
+]
 
 [assets]
 directory = "public"

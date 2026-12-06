@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resetJupiterCache } from '../src/check';
 import { resetCgState } from '../src/coingecko';
 import worker from '../src/index';
+import { resetRpcCache } from '../src/rpc';
 
 const fx = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8'));
 const MINT = '5pw5jABqGauY2eM34yij1UxvX2r1HGtkqyWRuZF9pump';
@@ -34,6 +36,8 @@ function mockAll() {
 afterEach(() => {
   globalThis.fetch = realFetch;
   resetCgState();
+  resetRpcCache();
+  resetJupiterCache();
 });
 
 describe('worker routes', () => {

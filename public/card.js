@@ -56,9 +56,22 @@ export async function renderCardPng(d, helpers) {
 
   // Brand mark top right
   ctx.fillStyle = '#121828';
+  roundRect(ctx, W - 208, 72, 28, 28, 7);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  roundRect(ctx, W - 202, 79, 4, 14, 1.5);
+  ctx.fill();
+  ctx.fillStyle = '#34d399';
+  roundRect(ctx, W - 196, 83, 4, 10, 1.5);
+  ctx.fill();
+  ctx.fillStyle = '#f87171';
+  roundRect(ctx, W - 190, 87.5, 4, 5.5, 1.5);
+  ctx.fill();
+
+  ctx.fillStyle = '#121828';
   ctx.font = font(700, 22);
   ctx.textAlign = 'right';
-  ctx.fillText('exitq', W - 80, 98);
+  ctx.fillText('Outflow', W - 80, 94);
   ctx.fillStyle = '#8a91a1';
   ctx.font = font(400, 15);
   ctx.fillText(new Date(d.at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }), W - 80, 122);
@@ -226,7 +239,7 @@ export async function renderCardPng(d, helpers) {
   ctx.textAlign = 'right';
   ctx.fillStyle = '#586176';
   ctx.font = font(600, 15);
-  ctx.fillText('exitq', W - 80, H - 56);
+  ctx.fillText('Outflow · outflow.keelr.xyz', W - 80, H - 56);
 
   return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/png'));
 }

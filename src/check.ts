@@ -133,7 +133,12 @@ async function load(env: Env, address: string) {
   return { t, snap, trades, info, fit, curve, isCpmm };
 }
 
-/** Generic Jupiter quote (in whole token units). */
+const jupMemo = new Map<string, { at: number; value: number | null }>();
+export function resetJupiterCache() {
+  jupMemo.clear();
+}
+
+/** Generic Jupiter quote (in whole token units), cached 10s. */
 export async function jupiterQuote(
   inMint: string,
   outMint: string,
@@ -146,11 +151,14 @@ export async function jupiterQuote(
   if (raw <= 0n) return null;
   const direct = onlyDirectRoutes ? '&onlyDirectRoutes=true' : '';
   const url = `https://lite-api.jup.ag/swap/v1/quote?inputMint=${inMint}&outputMint=${outMint}&amount=${raw}&slippageBps=5000${direct}`;
+  const hit = jupMemo.get(url);
+  if (hit && Date.now() - hit.at < 10_000) return hit.value;
   const res = await fetch(url);
   if (!res.ok) return null;
   const r: any = await res.json();
-  if (!r.outAmount) return null;
-  return Number(r.outAmount) / 10 ** outDecimals;
+  const value = r.outAmount ? Number(r.outAmount) / 10 ** outDecimals : null;
+  jupMemo.set(url, { at: Date.now(), value });
+  return value;
 }
 
 /** Jupiter's quote for selling `tokens` straight back, to compare with the curve. */
@@ -239,7 +247,7 @@ export async function check(env: Env, input: CheckInput) {
     const buyTokens = await jupiterQuote(snap.quoteMint, snap.baseMint, input.spend, quoteDecimals, t.decimals, false);
     if (!buyTokens || !(buyTokens > 0)) {
       throw new Unsupported(
-        `exitq could not get a live Jupiter route for ${t.symbol} on ${DEX_NAMES[snap.dex] ?? snap.dex}.`,
+        `Outflow could not get a live Jupiter route for ${t.symbol} on ${DEX_NAMES[snap.dex] ?? snap.dex}.`,
       );
     }
     const sellBack = await jupiterQuote(snap.baseMint, snap.quoteMint, buyTokens, t.decimals, quoteDecimals, false);
@@ -432,6 +440,19 @@ export async function trendingPools(env: Env) {
     if (out.length >= 6) break;
   }
   return out;
+}
+
+const SKIP_FEATURED = /p[=e3]nis|fuck|shit|porn|cum|dick|cock|nigg|rape/i;
+
+/** Pick a live trending pool (not pinned to any hardcoded token) for the homepage showcase. */
+export async function featuredCheck(env: Env) {
+  const pools = await trendingPools(env);
+  const pick =
+    pools.find((p) => !SKIP_FEATURED.test(p.symbol) && !SKIP_FEATURED.test(p.name) && p.reserveUsd >= 15_000) ??
+    pools.find((p) => !SKIP_FEATURED.test(p.symbol)) ??
+    pools[0];
+  if (!pick) throw new NotFound('No active trending pools available right now');
+  return check(env, { address: pick.mint, spend: 5, limit: 0.1 });
 }
 
 /** Search Solana tokens/pools by ticker or name via CoinGecko. */

@@ -1,4 +1,4 @@
-// exitq front end.
+// Outflow front end.
 import { renderCardPng } from './card.js';
 import { recompute, targets } from './curve.js';
 
@@ -511,7 +511,7 @@ function render(d, animate = true) {
     void result.offsetWidth;
     $('#storyBody', result).classList.add('grow');
   }
-  document.title = `${d.token.symbol}: ${amt(spend)} ${q} → ${amt(e.exitValue)} ${q} | exitq`;
+  document.title = `${d.token.symbol}: ${amt(spend)} ${q} → ${amt(e.exitValue)} ${q} | Outflow`;
 }
 
 /** Update curve-mode UI locally in 0ms without tearing down the range slider mid-drag. */
@@ -556,7 +556,7 @@ function applyLocalChange(newSpend, newLimitPct, fromSlider = false) {
       sl.value = String(Math.min(max, spend));
     }
     const q = unitOf(next);
-    document.title = `${next.token.symbol}: ${amt(spend)} ${q} → ${amt(next.entry.exitValue)} ${q} | exitq`;
+    document.title = `${next.token.symbol}: ${amt(spend)} ${q} → ${amt(next.entry.exitValue)} ${q} | Outflow`;
   } else {
     render(next, false);
   }
@@ -565,7 +565,14 @@ function applyLocalChange(newSpend, newLimitPct, fromSlider = false) {
 
 async function sample() {
   try {
-    const d = await (await fetch('/sample.json')).json();
+    let d = null;
+    try {
+      const r = await fetch('/api/featured');
+      if (r.ok) d = await r.json();
+    } catch {
+      /* fall back to static snapshot */
+    }
+    if (!d || d.error) d = await (await fetch('/sample.json')).json();
     if (d.pool?.quoteUsd > 0) lastQuoteUsd = d.pool.quoteUsd;
     if (!document.body.classList.contains('idle')) return;
     const q = unitOf(d);
@@ -575,8 +582,8 @@ async function sample() {
     <article class="sheet sample">
       <header class="who">
         ${d.token.image ? `<img src="${esc(d.token.image)}" alt="" width="40" height="40" referrerpolicy="no-referrer">` : '<img alt="">'}
-        <div><h2>${esc(d.token.name)}<span>${esc(d.token.symbol)}</span></h2><p>${amt(d.input.spend)} ${q} snapshot · ${when}</p></div>
-        <button type="button" class="btn quiet run-live" data-t="${esc(d.token.mint)}">Run live</button>
+        <div><h2>${esc(d.token.name)}<span>${esc(d.token.symbol)}</span></h2><p>Trending now · ${amt(d.input.spend)} ${q} live preview · ${when}</p></div>
+        <button type="button" class="btn quiet run-live" data-t="${esc(d.token.mint)}">Inspect full check</button>
       </header>
       <div class="main">
         <div class="story">
@@ -688,7 +695,7 @@ async function run(rawAddress, size, limit, push = true) {
     unitBtn.textContent = sizeInUsd ? 'USD' : unitOf(d);
     render(d, true);
   } catch {
-    failed('Could not reach exitq.', 'Check your connection and try again.');
+    failed('Could not reach Outflow.', 'Check your connection and try again.');
   } finally {
     go.disabled = false;
   }
@@ -781,11 +788,13 @@ async function buy(d) {
 }
 
 /* Paper trades journal (open & closed), kept in this browser. */
-const KEY = 'exitq.paper.v1';
+const KEY = 'outflow.paper.v1';
+const LEGACY_KEY = 'exitq.paper.v1';
 const paper = {
   all: () => {
     try {
-      return JSON.parse(localStorage.getItem(KEY) || '[]');
+      const raw = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY);
+      return JSON.parse(raw || '[]');
     } catch {
       return [];
     }
@@ -1023,7 +1032,7 @@ result.addEventListener('click', async (ev) => {
       if (!blob) throw new Error('no blob');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `exitq-${current.token.symbol.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
+      a.download = `outflow-${current.token.symbol.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       toast('Card image saved');

@@ -1,16 +1,48 @@
-// Minimal Solana RPC reads.
+// Minimal Solana RPC reads with 60s in-memory + edge caching.
 export interface RpcEnv {
   SOLANA_RPC_URL?: string;
 }
 
+const RPC_TTL_MS = 60_000;
+const rpcMemo = new Map<string, { at: number; value: unknown }>();
+
+export function resetRpcCache() {
+  rpcMemo.clear();
+}
+
 async function rpc(env: RpcEnv, method: string, params: unknown[]) {
-  const res = await fetch(env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com', {
+  const endpoint = env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+  const key = `${endpoint}|${method}|${JSON.stringify(params)}`;
+  const hit = rpcMemo.get(key);
+  if (hit && Date.now() - hit.at < RPC_TTL_MS) return hit.value;
+
+  const cache = (globalThis as any).caches?.default as Cache | undefined;
+  const cacheReq = cache ? new Request(`https://rpc-cache.outflow.internal/${encodeURIComponent(key)}`) : null;
+  if (cache && cacheReq) {
+    const cached = await cache.match(cacheReq);
+    if (cached) {
+      const value = await cached.json();
+      rpcMemo.set(key, { at: Date.now(), value });
+      return value;
+    }
+  }
+
+  const res = await fetch(endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
   });
   const j: any = await res.json();
   if (j.error) throw new Error(`RPC ${method}: ${j.error.message}`);
+  rpcMemo.set(key, { at: Date.now(), value: j.result });
+  if (cache && cacheReq) {
+    await cache.put(
+      cacheReq,
+      new Response(JSON.stringify(j.result), {
+        headers: { 'cache-control': `max-age=${Math.round(RPC_TTL_MS / 1000)}`, 'content-type': 'application/json' },
+      }),
+    );
+  }
   return j.result;
 }
 

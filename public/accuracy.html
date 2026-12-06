@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Backtest | exitq</title>
+<title>Backtest | Outflow</title>
 <meta name="description" content="Out-of-sample exit price accuracy across trending Solana pools.">
 <meta name="theme-color" content="#f2f3f5">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -12,7 +12,7 @@
 </head>
 <body>
 <header class="bar">
-  <a class="mark" href="/" aria-label="exitq home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h9M4 19h9M4 5v14M13 12h8M17 8l4 4-4 4"/></svg>exitq</a>
+  <a class="mark" href="/" aria-label="Outflow home"><svg class="logo-mark" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="#121828"/><rect x="6" y="7" width="4" height="14" rx="1.5" fill="#ffffff"/><rect x="12" y="11" width="4" height="10" rx="1.5" fill="#34d399"/><rect x="18" y="15.5" width="4" height="5.5" rx="1.5" fill="#f87171"/></svg>Outflow</a>
   <nav class="nav"><a href="/">Check a token</a></nav>
 </header>
 
@@ -30,7 +30,7 @@
 
     <div class="prose">
       <h2>How this is tested</h2>
-      <p>For each pool, exitq learns the pool's effective depth and fee from older trades, then predicts what every newer trade ($20+) actually paid out onchain.</p>
+      <p>For each pool, Outflow learns the pool's effective depth and fee from older trades, then predicts what every newer trade ($20+) actually paid out onchain.</p>
       <h2>Why raw liquidity numbers mislead</h2>
       <p>Raw pool balances often overstate real sell depth by several percent. Calibrating each pool from its own recent fills brings median error under 0.5%.</p>
       <h2>Live Jupiter cross-check</h2>
@@ -40,7 +40,7 @@
 </main>
 
 <footer class="foot wrap">
-  <p>Data: <a href="https://www.coingecko.com/en/api">CoinGecko</a> · <a href="https://github.com/timileyinpelumi/exitq" target="_blank" rel="noopener">Open source on GitHub</a></p>
+  <p>Data: <a href="https://www.coingecko.com/en/api">CoinGecko</a> · <a href="https://github.com/timileyinpelumi/outflow" target="_blank" rel="noopener">Open source on GitHub</a></p>
 </footer>
 <script src="/accuracy.js" type="module"></script>
 </body>

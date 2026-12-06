@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { check, exitNow, isBurnOwner, searchTokens, trendingPools, withoutPoolVault } from '../src/check';
+import { check, exitNow, featuredCheck, isBurnOwner, resetJupiterCache, searchTokens, trendingPools, withoutPoolVault } from '../src/check';
 import { resetCgState } from '../src/coingecko';
 import { parsePool, parseTrades } from '../src/coingecko-parse';
+import { resetRpcCache } from '../src/rpc';
 
 const fx = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8'));
 const MINT = '5pw5jABqGauY2eM34yij1UxvX2r1HGtkqyWRuZF9pump';
@@ -112,6 +113,8 @@ function mockFetch(opts: { rpcDown?: boolean; dex?: string; includeBurn?: boolea
 afterEach(() => {
   globalThis.fetch = realFetch;
   resetCgState();
+  resetRpcCache();
+  resetJupiterCache();
 });
 
 describe('parse', () => {
@@ -210,5 +213,12 @@ describe('check (recorded FEPE data)', () => {
     const hits = await searchTokens(env, 'fepe');
     expect(hits).toHaveLength(1);
     expect(hits[0]!.mint).toBe(MINT);
+  });
+
+  it('featuredCheck picks a live trending pool dynamically', async () => {
+    mockFetch();
+    const r = await featuredCheck(env);
+    expect(r.token.mint).toBe(MINT);
+    expect(r.input.spend).toBe(5);
   });
 });
